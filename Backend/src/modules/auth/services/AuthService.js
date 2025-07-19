@@ -1,6 +1,9 @@
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET, JWT_EXPIRES_IN } = require('../../../config/constants');
 const User = require('../../users/models/User');
+const Client = require('../../clients/models/Client');
+const InvitationService = require('./InvitationService');
+const logger = require('../../../config/logger');
 
 class AuthService {
   /**
@@ -76,6 +79,72 @@ class AuthService {
         expires_in: JWT_EXPIRES_IN
       };
     } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Register new client from invitation token
+   * @param {string} token - Invitation token
+   * @param {Object} userData - User registration data
+   * @returns {Object} User data and JWT token
+   */
+  async registerFromInvitation(token, userData) {
+    try {
+      // Validate invitation token
+      const invitation = await InvitationService.validateInvitation(token);
+
+      // Ensure email matches invitation
+      if (invitation.email !== userData.email.toLowerCase()) {
+        throw new Error('Email does not match invitation');
+      }
+
+      // Check if user already exists (double check)
+      const existingUser = await User.findOne({
+        where: { email: userData.email.toLowerCase() }
+      });
+
+      if (existingUser) {
+        throw new Error('User already exists with this email');
+      }
+
+      // Create User record
+      const user = await User.create({
+        name: userData.name,
+        email: userData.email.toLowerCase(),
+        password: userData.password,
+        role: 'client' // Force client role for invited users
+      });
+
+      // Create Client profile
+      const clientProfile = await Client.create({
+        id: user.id, // Same ID as User (inheritance)
+        phone_number: userData.phone_number,
+        gender: userData.gender,
+        birth_date: userData.birth_date,
+        cin_number: userData.cin_number
+      });
+
+      // Mark invitation as used
+      await InvitationService.markInvitationAsUsed(token, user.id);
+
+      // Generate JWT token
+      const authToken = this.generateToken(user);
+
+      logger.info(`Client registered from invitation: ${user.email}`, {
+        userId: user.id,
+        invitationToken: token.substring(0, 8) + '...'
+      });
+
+      return {
+        user: user.toJSON(),
+        clientProfile: clientProfile.toJSON(),
+        token: authToken,
+        expires_in: JWT_EXPIRES_IN
+      };
+
+    } catch (error) {
+      logger.error('Registration from invitation failed:', error);
       throw error;
     }
   }

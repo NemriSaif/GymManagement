@@ -31,7 +31,7 @@ class AuthController {
       res.json({
         success: true,
         message: 'Login successful',
-        data: result
+        ...result
       });
     } catch (error) {
       logger.error('Login error:', error);

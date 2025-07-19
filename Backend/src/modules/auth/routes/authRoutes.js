@@ -2,8 +2,12 @@ const express = require('express');
 const AuthController = require('../controllers/AuthController');
 const authMiddleware = require('../middleware/authMiddleware');
 const { validateLogin } = require('../validators/authValidator');
+const invitationRoutes = require('./invitationRoutes');
 
 const router = express.Router();
+
+// Invitation routes
+router.use('/invitations', invitationRoutes);
 
 // Public routes
 router.post('/login', validateLogin, AuthController.login);
@@ -23,7 +27,11 @@ router.get('/health', (req, res) => {
       'POST /login',
       'GET /profile',
       'POST /refresh',
-      'POST /logout'
+      'POST /logout',
+      'POST /invitations/invite-client',
+      'GET /invitations/invitations',
+      'GET /invitations/validate-invitation/:token',
+      'POST /invitations/register/:token'
     ]
   });
 });

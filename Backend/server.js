@@ -22,6 +22,7 @@ const authRoutes = require('./src/modules/auth/routes/authRoutes');
 const userRoutes = require('./src/modules/users/routes/userRoutes');
 const courseRoutes = require('./src/modules/courses/routes/courseRoutes');
 const messageRoutes = require('./src/modules/messages/routes/messageRoutes');
+const emailTestRoutes = require('./src/routes/emailTestRoutes');
 
 const app = express();
 
@@ -98,6 +99,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/email', emailTestRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {

@@ -14,6 +14,7 @@ const DietPlan = require('../modules/dietPlans/models/DietPlan');
 const ProgressLog = require('../modules/progressLogs/models/ProgressLog');
 const News = require('../modules/news/models/News');
 const Event = require('../modules/events/models/Event');
+const InvitationToken = require('../modules/auth/models/InvitationToken');
 
 // Define associations
 function defineAssociations() {
@@ -261,6 +262,17 @@ function defineAssociations() {
     foreignKey: 'created_by',
     as: 'createdEvents'
   });
+
+  // InvitationToken relationships - Admin --> InvitationToken : creates >
+  InvitationToken.belongsTo(User, {
+    foreignKey: 'created_by',
+    as: 'creator'
+  });
+  
+  User.hasMany(InvitationToken, {
+    foreignKey: 'created_by',
+    as: 'createdInvitations'
+  });
 }
 
 module.exports = {
@@ -281,6 +293,7 @@ module.exports = {
     DietPlan,
     ProgressLog,
     News,
-    Event
+    Event,
+    InvitationToken
   }
 };
