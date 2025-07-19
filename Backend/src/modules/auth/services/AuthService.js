@@ -2,7 +2,9 @@ const jwt = require('jsonwebtoken');
 const { JWT_SECRET, JWT_EXPIRES_IN } = require('../../../config/constants');
 const User = require('../../users/models/User');
 const Client = require('../../clients/models/Client');
-const InvitationService = require('./InvitationService');
+const Coach = require('../../coaches/models/Coach');
+const ClientInvitationService = require('../../clients/services/ClientInvitationService');
+const CoachInvitationService = require('../../coaches/services/CoachInvitationService');
 const logger = require('../../../config/logger');
 
 class AuthService {
@@ -92,16 +94,14 @@ class AuthService {
   async registerFromInvitation(token, userData) {
     try {
       // Validate invitation token
-      const invitation = await InvitationService.validateInvitation(token);
+      const invitation = await ClientInvitationService.validateInvitation(token);
 
-      // Ensure email matches invitation
-      if (invitation.email !== userData.email.toLowerCase()) {
-        throw new Error('Email does not match invitation');
-      }
+      // Use email from invitation token
+      const email = invitation.email;
 
       // Check if user already exists (double check)
       const existingUser = await User.findOne({
-        where: { email: userData.email.toLowerCase() }
+        where: { email: email.toLowerCase() }
       });
 
       if (existingUser) {
@@ -111,7 +111,7 @@ class AuthService {
       // Create User record
       const user = await User.create({
         name: userData.name,
-        email: userData.email.toLowerCase(),
+        email: email.toLowerCase(),
         password: userData.password,
         role: 'client' // Force client role for invited users
       });
@@ -126,7 +126,7 @@ class AuthService {
       });
 
       // Mark invitation as used
-      await InvitationService.markInvitationAsUsed(token, user.id);
+      await ClientInvitationService.markInvitationAsUsed(token, user.id);
 
       // Generate JWT token
       const authToken = this.generateToken(user);
@@ -145,6 +145,71 @@ class AuthService {
 
     } catch (error) {
       logger.error('Registration from invitation failed:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Register new coach from invitation token
+   * @param {string} token - Coach invitation token
+   * @param {Object} userData - Coach registration data
+   * @returns {Object} User data and JWT token
+   */
+  async registerCoachFromInvitation(token, userData) {
+    try {
+      // Validate coach invitation token
+      const invitation = await CoachInvitationService.validateCoachInvitation(token);
+
+      // Use email from invitation token
+      const email = invitation.email;
+
+      // Check if user already exists (double check)
+      const existingUser = await User.findOne({
+        where: { email: email.toLowerCase() }
+      });
+
+      if (existingUser) {
+        throw new Error('User already exists with this email');
+      }
+
+      // Create User record with coach role
+      const user = await User.create({
+        name: userData.name,
+        email: email.toLowerCase(),
+        password: userData.password,
+        role: 'coach' // Force coach role for invited coaches
+      });
+
+      // Create Coach profile with invitation data and user input
+      const coachProfile = await Coach.create({
+        id: user.id, // Same ID as User (inheritance pattern)
+        phone_number: userData.phone_number,
+        gender: userData.gender,
+        birth_date: userData.birth_date,
+        cin_number: userData.cin_number,
+        is_blocked: false
+      });
+
+      // Mark invitation as used
+      await CoachInvitationService.markCoachInvitationAsUsed(token, user.id);
+
+      // Generate JWT token
+      const authToken = this.generateToken(user);
+
+      logger.info(`Coach registered from invitation: ${user.email}`, {
+        userId: user.id,
+        invitationToken: token.substring(0, 8) + '...'
+      });
+
+      return {
+        user: user.toJSON(),
+        coachProfile: coachProfile.toJSON(),
+        token: authToken,
+        expires_in: JWT_EXPIRES_IN
+      };
+
+    } catch (error) {
+      logger.error('Coach registration from invitation failed:', error);
       throw error;
     }
   }

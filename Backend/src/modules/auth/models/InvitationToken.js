@@ -49,6 +49,15 @@ const InvitationToken = sequelize.define('InvitationToken', {
       key: 'id'
     },
     comment: 'User who used the invitation'
+  },
+  role: {
+    type: DataTypes.ENUM('client', 'coach', 'admin'),
+    allowNull: false,
+    defaultValue: 'client'
+  },
+  invitation_data: {
+    type: DataTypes.JSONB,
+    allowNull: true
   }
 }, {
   tableName: 'invitation_tokens',

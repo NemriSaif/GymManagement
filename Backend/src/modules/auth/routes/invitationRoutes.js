@@ -31,4 +31,10 @@ router.post('/register/:token',
   InvitationController.registerFromInvitation
 );
 
+// Coach registers from invitation (public)
+router.post('/register-coach/:token',
+  validateRegisterFromInvitation, // Can reuse the same validator for now
+  InvitationController.registerCoachFromInvitation
+);
+
 module.exports = router;

@@ -20,8 +20,10 @@ const errorHandler = require('./src/middleware/errorHandler');
 // Import routes
 const authRoutes = require('./src/modules/auth/routes/authRoutes');
 const userRoutes = require('./src/modules/users/routes/userRoutes');
+const clientRoutes = require('./src/modules/clients/routes/clientRoutes');
 const courseRoutes = require('./src/modules/courses/routes/courseRoutes');
 const messageRoutes = require('./src/modules/messages/routes/messageRoutes');
+const coachRoutes = require('./src/modules/coaches/routes/coachRoutes');
 const emailTestRoutes = require('./src/routes/emailTestRoutes');
 
 const app = express();
@@ -97,8 +99,10 @@ app.get('/health', (req, res) => {
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/clients', clientRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/coaches', coachRoutes);
 app.use('/api/email', emailTestRoutes);
 
 // 404 handler

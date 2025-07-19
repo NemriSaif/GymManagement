@@ -128,6 +128,49 @@ class InvitationController {
   }
 
   /**
+   * Coach registers from invitation
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async registerCoachFromInvitation(req, res) {
+    try {
+      const { token } = req.params;
+      const userData = req.body;
+
+      // Register coach
+      const result = await AuthService.registerCoachFromInvitation(token, userData);
+
+      res.status(201).json({
+        success: true,
+        message: 'Coach registration successful',
+        data: result
+      });
+
+    } catch (error) {
+      logger.error('Register coach from invitation error:', error);
+
+      if (error.message.includes('Invalid') || error.message.includes('expired') || error.message.includes('used')) {
+        return res.status(400).json({
+          success: false,
+          message: error.message
+        });
+      }
+
+      if (error.message.includes('already exists')) {
+        return res.status(409).json({
+          success: false,
+          message: error.message
+        });
+      }
+
+      res.status(500).json({
+        success: false,
+        message: 'Coach registration failed'
+      });
+    }
+  }
+
+  /**
    * Get all active invitations (Admin only)
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
