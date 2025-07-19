@@ -34,42 +34,6 @@ const User = sequelize.define('User', {
     type: DataTypes.ENUM('client', 'coach', 'admin'),
     allowNull: false,
     defaultValue: 'client'
-  },
-  phone_number: {
-    type: DataTypes.STRING,
-    allowNull: true,
-    validate: {
-      len: [8, 20]
-    }
-  },
-  gender: {
-    type: DataTypes.ENUM('male', 'female', 'other'),
-    allowNull: true
-  },
-  birth_date: {
-    type: DataTypes.DATEONLY,
-    allowNull: true
-  },
-  cin_number: {
-    type: DataTypes.STRING,
-    allowNull: true,
-    unique: true
-  },
-  fcm_token: {
-    type: DataTypes.STRING,
-    allowNull: true
-  },
-  is_blocked: {
-    type: DataTypes.BOOLEAN,
-    defaultValue: false
-  },
-  last_connexion: {
-    type: DataTypes.DATE,
-    allowNull: true
-  },
-  subscription_id: {
-    type: DataTypes.UUID,
-    allowNull: true
   }
 }, {
   tableName: 'users',
