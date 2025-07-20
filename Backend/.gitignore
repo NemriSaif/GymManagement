@@ -18,6 +18,15 @@ logs/
 # Runtime data
 pids/
 *.pid
+
+# Temporary and debug files created by AI/VS Code
+debug-*.js
+test-*.js
+fix-*.js
+clear-*.js
+delete-*.js
+reset-*.js
+wipe-*.js
 *.seed
 *.pid.lock
 

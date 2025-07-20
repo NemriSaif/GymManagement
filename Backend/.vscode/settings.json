@@ -1,0 +1,27 @@
+{
+  "files.exclude": {
+    "**/debug-*.js": true,
+    "**/test-*.js": true,
+    "**/fix-*.js": true,
+    "**/clear-*.js": true,
+    "**/delete-*.js": true,
+    "**/reset-*.js": true,
+    "**/wipe-*.js": true
+  },
+  "files.watcherExclude": {
+    "**/debug-*.js": true,
+    "**/test-*.js": true,
+    "**/fix-*.js": true,
+    "**/clear-*.js": true,
+    "**/delete-*.js": true,
+    "**/reset-*.js": true,
+    "**/wipe-*.js": true
+  },
+  "github.copilot.enable": {
+    "*": false,
+    "javascript": true,
+    "javascriptreact": true,
+    "typescript": true,
+    "typescriptreact": true
+  }
+}
