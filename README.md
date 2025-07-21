@@ -33,6 +33,8 @@ GymManagement/
 - PostgreSQL database with Sequelize ORM
 - File upload support for messages
 - Comprehensive security implementation
+- **Waitlist system for full courses**: Users can join a waitlist if a course is full. When a spot opens, the first waitlist user gets a reservation window and email notification.
+- **Automated booking reminders**: Users receive a styled email reminder 1 hour before their booked course starts.
 
 ## 🛡️ **Security Features**
 
@@ -57,7 +59,9 @@ GymManagement/
 
 ### 📅 Booking System
 - `POST /bookings` - Book a course (Client)
-- `GET /my-bookings` - View bookings (All users)
+- `POST /bookings/waitlist/:course_id` - Join the waitlist for a full course (Client)
+- `GET /bookings/my` - View bookings (All users)
+- `POST /bookings/:booking_id/cancel` - Cancel a booking (Client)
 - `POST /attendance` - QR attendance (Client)
 
 ### 🏋️ Coach Services
@@ -78,6 +82,17 @@ GymManagement/
 - `POST /news` - Create news (Admin)
 - `GET /events` - Get events (All)
 - `POST /events` - Create event (Admin)
+
+## 🆕 **Waitlist & Booking Reminder System**
+
+### Waitlist System
+- If a course is full, users can join the waitlist using `POST /api/bookings/waitlist/:course_id`.
+- When a spot opens (due to cancellation), the first waitlist user gets a 15-minute reservation window and a notification email.
+- Only the reserved user can book during their window. If they don't book in time, the next waitlist user is notified.
+
+### Booking Reminders
+- Users receive a reminder email 1 hour before their booked course starts.
+- The reminder is sent automatically by a background job running every 5 minutes.
 
 ## 🔧 **Installation & Setup**
 
