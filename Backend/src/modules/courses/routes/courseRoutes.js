@@ -1,13 +1,119 @@
 const express = require('express');
+const CourseController = require('../controllers/CourseController');
+const {
+  createCourseValidation,
+  updateCourseValidation,
+  courseIdValidation,
+  coachIdValidation,
+  courseQueryValidation
+} = require('../validators/courseValidator');
+const authMiddleware = require('../../auth/middleware/authMiddleware');
+const { adminOnly, anyRole } = require('../../auth/middleware/roleMiddleware');
+const { handleValidationErrors } = require('../../../middleware/validation');
+
 const router = express.Router();
 
-// Placeholder for course routes
-router.get('/health', (req, res) => {
-  res.json({ 
-    module: 'courses',
-    status: 'OK',
-    message: 'Courses module is ready for implementation'
-  });
-});
+// Apply authentication to all routes
+router.use(authMiddleware);
+
+// ===== COURSE ROUTES =====
+
+/**
+ * POST /api/courses
+ * Create a new course (Admin only)
+ */
+router.post(
+  '/',
+  adminOnly,
+  createCourseValidation,
+  handleValidationErrors,
+  CourseController.createCourse
+);
+
+/**
+ * GET /api/courses
+ * Get all courses with filtering
+ * Accessible by all authenticated users
+ */
+router.get(
+  '/',
+  anyRole,
+  courseQueryValidation,
+  handleValidationErrors,
+  CourseController.getAllCourses
+);
+
+/**
+ * GET /api/courses/categories
+ * Get available categories
+ * Accessible by all authenticated users
+ */
+router.get(
+  '/categories',
+  anyRole,
+  CourseController.getCategories
+);
+
+/**
+ * GET /api/courses/genders
+ * Get available genders
+ * Accessible by all authenticated users
+ */
+router.get(
+  '/genders',
+  anyRole,
+  CourseController.getGenders
+);
+
+/**
+ * GET /api/courses/coach/:coachId
+ * Get courses by coach
+ * Accessible by coaches (own courses) and admins (any coach)
+ */
+router.get(
+  '/coach/:coachId',
+  anyRole,
+  coachIdValidation,
+  courseQueryValidation,
+  handleValidationErrors,
+  CourseController.getCoursesByCoach
+);
+
+/**
+ * GET /api/courses/:id
+ * Get course by ID
+ * Accessible by all authenticated users
+ */
+router.get(
+  '/:id',
+  anyRole,
+  courseIdValidation,
+  handleValidationErrors,
+  CourseController.getCourseById
+);
+
+/**
+ * PUT /api/courses/:id
+ * Update course (Admin only)
+ */
+router.put(
+  '/:id',
+  adminOnly,
+  updateCourseValidation,
+  handleValidationErrors,
+  CourseController.updateCourse
+);
+
+/**
+ * DELETE /api/courses/:id
+ * Delete course (Admin only)
+ */
+router.delete(
+  '/:id',
+  adminOnly,
+  courseIdValidation,
+  handleValidationErrors,
+  CourseController.deleteCourse
+);
 
 module.exports = router;

@@ -57,13 +57,27 @@ const Course = sequelize.define('Course', {
       isUrl: true
     }
   },
-  category_id: {
-    type: DataTypes.UUID,
-    allowNull: true,
-    references: {
-      model: 'categories',
-      key: 'id'
-    }
+  category: {
+    type: DataTypes.ENUM(
+      'fitness',
+      'cardio', 
+      'strength',
+      'yoga',
+      'pilates',
+      'crossfit',
+      'boxing',
+      'martial_arts',
+      'swimming',
+      'cycling',
+      'running',
+      'dance',
+      'aerobics',
+      'stretching',
+      'rehabilitation',
+      'other'
+    ),
+    allowNull: false,
+    defaultValue: 'fitness'
   },
   gender: {
     type: DataTypes.ENUM('female_only', 'mixte'),

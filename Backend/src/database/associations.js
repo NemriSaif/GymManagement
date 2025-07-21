@@ -2,7 +2,6 @@ const User = require('../modules/users/models/User');
 const Client = require('../modules/clients/models/Client');
 const Coach = require('../modules/coaches/models/Coach');
 const Course = require('../modules/courses/models/Course');
-const Category = require('../modules/courses/models/Category');
 const Booking = require('../modules/bookings/models/Booking');
 const Message = require('../modules/messages/models/Message');
 const Conversation = require('../modules/messages/models/Conversation');
@@ -48,17 +47,6 @@ function defineAssociations() {
   Course.belongsTo(User, {
     foreignKey: 'coach_id',
     as: 'coach'
-  });
-
-  // Course - Category relationships
-  Course.belongsTo(Category, {
-    foreignKey: 'category_id',
-    as: 'category'
-  });
-  
-  Category.hasMany(Course, {
-    foreignKey: 'category_id',
-    as: 'courses'
   });
 
   // User - Booking relationships
@@ -282,7 +270,6 @@ module.exports = {
     Client,
     Coach,
     Course,
-    Category,
     Booking,
     Message,
     Conversation,
