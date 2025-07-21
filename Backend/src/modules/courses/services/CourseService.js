@@ -3,6 +3,7 @@ const User = require('../../users/models/User');
 const Coach = require('../../coaches/models/Coach');
 const logger = require('../../../config/logger');
 const { Op } = require('sequelize');
+const Booking = require('../../bookings/models/Booking');
 
 class CourseService {
   /**
@@ -325,6 +326,9 @@ class CourseService {
       if (course.start_time <= new Date()) {
         throw new Error('Cannot delete a course that has already started');
       }
+
+      // Delete all bookings for this course first
+      await Booking.destroy({ where: { course_id: courseId } });
 
       await course.destroy();
 

@@ -1,5 +1,9 @@
 const CourseService = require('../services/CourseService');
 const logger = require('../../../config/logger');
+const Booking = require('../../bookings/models/Booking');
+const User = require('../../users/models/User');
+const EmailService = require('../../../services/EmailService');
+const Coach = require('../../coaches/models/Coach');
 
 class CourseController {
   /**
@@ -180,6 +184,49 @@ class CourseController {
       const { id } = req.params;
       const adminId = req.user.id;
 
+      // Find all users with confirmed or pending bookings for this course
+      const bookings = await Booking.findAll({
+        where: {
+          course_id: id,
+          status: ['confirmed', 'pending']
+        },
+        include: [{ model: User, as: 'user' }]
+      });
+
+      // Send email notifications to booked users
+      for (const booking of bookings) {
+        if (booking.user && booking.user.email) {
+          try {
+            await EmailService.sendEmail({
+              to: booking.user.email,
+              subject: 'Course Cancelled',
+              html: generateCourseCancellationHTML(booking.user.name, false),
+              text: `Dear ${booking.user.name},\nWe regret to inform you that the course you booked has been cancelled by the administrator. Please check the platform for alternatives.`
+            });
+          } catch (e) {
+            logger.error(`Failed to send cancellation email to user: ${booking.user.email} - ${e.message}\n${e.stack}`);
+          }
+        }
+      }
+
+      // Notify the assigned coach
+      const course = await CourseService.getCourseById(id);
+      if (course && course.coach_id) {
+        const coach = await User.findByPk(course.coach_id);
+        if (coach && coach.email) {
+          try {
+            await EmailService.sendEmail({
+              to: coach.email,
+              subject: 'Course Cancelled',
+              html: generateCourseCancellationHTML(coach.name, true),
+              text: `Dear ${coach.name},\nThe course you were assigned to has been cancelled by the administrator.`
+            });
+          } catch (e) {
+            logger.error(`Failed to send cancellation email to coach: ${coach.email} - ${e.message}\n${e.stack}`);
+          }
+        }
+      }
+
       await CourseService.deleteCourse(id, adminId);
 
       res.json({
@@ -348,6 +395,44 @@ class CourseController {
       });
     }
   }
+}
+
+// Helper to generate styled HTML for course cancellation (move outside class)
+function generateCourseCancellationHTML(name, isCoach = false) {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+        .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+        .button { display: inline-block; background: #667eea; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+        .footer { text-align: center; margin-top: 30px; color: #666; font-size: 0.9em; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header">
+          <h1>Course Cancelled</h1>
+        </div>
+        <div class="content">
+          <h2>Hello ${name},</h2>
+          <p>${isCoach ? 'The course you were assigned to' : 'The course you booked'} has been <strong>cancelled by the administrator</strong>.</p>
+          <p>Please check the platform for ${isCoach ? 'updates' : 'alternative courses'} or contact support for more information.</p>
+          <div style="text-align: center;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}" class="button">Go to Platform</a>
+          </div>
+        </div>
+        <div class="footer">
+          <p>Thank you for being part of our gym community.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
 }
 
 module.exports = new CourseController();

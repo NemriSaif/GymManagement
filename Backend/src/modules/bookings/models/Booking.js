@@ -32,6 +32,12 @@ const Booking = sequelize.define('Booking', {
     type: DataTypes.ENUM('confirmed', 'cancelled', 'pending'),
     allowNull: false,
     defaultValue: 'confirmed'
+  },
+  reminder_sent: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    comment: 'Whether a reminder email has been sent for this booking'
   }
 }, {
   tableName: 'bookings',
@@ -45,5 +51,11 @@ const Booking = sequelize.define('Booking', {
     }
   ]
 });
+
+// Associations (for use in service includes)
+const Course = require('../../courses/models/Course');
+const User = require('../../users/models/User');
+Booking.belongsTo(Course, { foreignKey: 'course_id', as: 'course' });
+Booking.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
 module.exports = Booking;

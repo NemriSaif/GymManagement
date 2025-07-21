@@ -5,6 +5,7 @@ const morgan = require('morgan');
 const path = require('path');
 const http = require('http');
 require('dotenv').config();
+const cron = require('node-cron');
 
 // Import configurations
 const { connectDatabase } = require('./src/config/database');
@@ -25,6 +26,9 @@ const courseRoutes = require('./src/modules/courses/routes/courseRoutes');
 const messageRoutes = require('./src/modules/messages/routes/messageRoutes');
 const coachRoutes = require('./src/modules/coaches/routes/coachRoutes');
 const emailTestRoutes = require('./src/routes/emailTestRoutes');
+const bookingRoutes = require('./src/modules/bookings/routes/bookingRoutes');
+const { processExpiredReservations } = require('./src/modules/bookings/services/waitlistReservationJob');
+const { processBookingReminders } = require('./src/modules/bookings/services/bookingReminderJob');
 
 const app = express();
 
@@ -104,6 +108,25 @@ app.use('/api/courses', courseRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/coaches', coachRoutes);
 app.use('/api/email', emailTestRoutes);
+app.use('/api/bookings', bookingRoutes);
+
+// Schedule waitlist reservation job to run every minute
+cron.schedule('* * * * *', async () => {
+  try {
+    await processExpiredReservations();
+  } catch (e) {
+    logger.error('Waitlist reservation job error:', e);
+  }
+});
+
+// Schedule booking reminder job to run every 5 minutes
+cron.schedule('*/5 * * * *', async () => {
+  try {
+    await processBookingReminders();
+  } catch (e) {
+    logger.error('Booking reminder job error:', e);
+  }
+});
 
 // 404 handler
 app.use('*', (req, res) => {
