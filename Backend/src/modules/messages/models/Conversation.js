@@ -7,11 +7,6 @@ const Conversation = sequelize.define('Conversation', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true
   },
-  conversation_id: {
-    type: DataTypes.STRING,
-    allowNull: false,
-    comment: 'Generated from sorted user IDs: userId1_userId2'
-  },
   user1_id: {
     type: DataTypes.UUID,
     allowNull: false,
@@ -60,9 +55,6 @@ const Conversation = sequelize.define('Conversation', {
   indexes: [
     {
       unique: true,
-      fields: ['conversation_id']
-    },
-    {
       fields: ['user1_id', 'user2_id']
     },
     {
@@ -71,23 +63,18 @@ const Conversation = sequelize.define('Conversation', {
   ]
 });
 
-// Static method to create or find conversation
+// Static method to create or find conversation by user IDs
 Conversation.findOrCreateConversation = async function(userId1, userId2) {
   const ids = [userId1, userId2].sort();
-  const conversationId = `${ids[0]}_${ids[1]}`;
-  
   let conversation = await this.findOne({
-    where: { conversation_id: conversationId }
+    where: { user1_id: ids[0], user2_id: ids[1] }
   });
-  
   if (!conversation) {
     conversation = await this.create({
-      conversation_id: conversationId,
       user1_id: ids[0],
       user2_id: ids[1]
     });
   }
-  
   return conversation;
 };
 

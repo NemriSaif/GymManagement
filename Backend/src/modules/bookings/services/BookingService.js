@@ -166,7 +166,7 @@ class BookingService {
         user_id: userId,
         status: { [Sequelize.Op.not]: BOOKING_STATUS.CANCELLED }
       },
-      include: [{ model: Course, as: 'course' }],
+      include: [{ model: Course, as: 'bookingCourse' }],
       order: [['booking_date', 'DESC']]
     });
     // Format output to hide sensitive fields if needed

@@ -70,7 +70,10 @@ const Message = sequelize.define('Message', {
   conversation_id: {
     type: DataTypes.UUID,
     allowNull: false,
-    comment: 'Generated from sorted sender_id and receiver_id for conversation grouping'
+    references: {
+      model: 'conversations',
+      key: 'id'
+    }
   }
 }, {
   tableName: 'messages',

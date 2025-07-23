@@ -3,6 +3,8 @@ const router = express.Router();
 const CoachInvitationService = require('../services/CoachInvitationService');
 const authMiddleware = require('../../auth/middleware/authMiddleware');
 const { adminOnly } = require('../../auth/middleware/roleMiddleware');
+const CoachRequestController = require('../controllers/CoachRequestController');
+const { coachOnly, clientOnly } = require('../../auth/middleware/roleMiddleware');
 
 /**
  * @route   POST /api/coaches/invite
@@ -198,5 +200,17 @@ router.delete('/invitations/:id',
     }
   }
 );
+
+// Client sends a hiring request to a coach
+router.post('/hire/:coachId', authMiddleware, clientOnly, CoachRequestController.sendRequest);
+
+// Coach views all pending requests
+router.get('/requests', authMiddleware, coachOnly, CoachRequestController.getPendingRequests);
+
+// Coach responds to a request (accept/reject)
+router.post('/requests/:requestId/respond', authMiddleware, coachOnly, CoachRequestController.respondToRequest);
+
+// Client checks the status of their request to a specific coach
+router.get('/requests/status/:coachId', authMiddleware, clientOnly, CoachRequestController.checkRequestStatus);
 
 module.exports = router;

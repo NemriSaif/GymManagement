@@ -57,18 +57,18 @@ function defineAssociations() {
   
   Booking.belongsTo(User, {
     foreignKey: 'user_id',
-    as: 'user'
+    as: 'bookingUser'
   });
 
   // Course - Booking relationships
   Course.hasMany(Booking, {
     foreignKey: 'course_id',
-    as: 'bookings'
+    as: 'courseBookings'
   });
   
   Booking.belongsTo(Course, {
     foreignKey: 'course_id',
-    as: 'course'
+    as: 'bookingCourse'
   });
 
   // Many-to-many: User - Course through Booking
@@ -141,7 +141,7 @@ function defineAssociations() {
   
   Attendance.belongsTo(User, {
     foreignKey: 'user_id',
-    as: 'user'
+    as: 'attendanceUser'
   });
 
   // GamificationBadge relationships - Client --> GamificationBadge : earns >
@@ -152,7 +152,7 @@ function defineAssociations() {
   
   GamificationBadge.belongsTo(User, {
     foreignKey: 'user_id',
-    as: 'user'
+    as: 'badgeUser'
   });
 
   // CoachRequest relationships - Client --> CoachRequest : sends >, Coach --> CoachRequest : receives >

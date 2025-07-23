@@ -1,6 +1,7 @@
 const Message = require('../../modules/messages/models/Message');
 const Conversation = require('../../modules/messages/models/Conversation');
 const User = require('../../modules/users/models/User');
+const CoachRequest = require('../../modules/coaches/models/CoachRequest');
 const logger = require('../../config/logger');
 const { Op } = require('sequelize');
 
@@ -40,17 +41,24 @@ class MessageHandler {
       activeUsers: this.activeUsers.size
     });
 
-    // Handle message sending
+    // Add catch-all event listener for debugging
+    socket.onAny((event, ...args) => {
+      console.log('SOCKET EVENT RECEIVED:', event, args);
+    });
+    // Register sendMessage event
     socket.on('sendMessage', async (data) => {
+      console.log('DEBUG: sendMessage event received', data);
       await this.handleSendMessage(socket, data);
     });
 
     // Handle typing events
     socket.on('typing', (data) => {
+      console.log('DEBUG: typing event received', data);
       this.handleTyping(socket, data);
     });
 
     socket.on('stopTyping', (data) => {
+      console.log('DEBUG: stopTyping event received', data);
       this.handleStopTyping(socket, data);
     });
 
@@ -79,32 +87,34 @@ class MessageHandler {
    * Handle sending a message
    */
   async handleSendMessage(socket, data) {
+    // If data is a string, try to parse it as JSON
+    if (typeof data === 'string') {
+      try {
+        data = JSON.parse(data);
+      } catch (e) {
+        socket.emit('messageError', { error: 'Invalid message payload', timestamp: new Date() });
+        return;
+      }
+    }
     try {
       const { receiverId, content, messageType = 'text', fileUrl = null, fileName = null, fileSize = null } = data;
       const senderId = socket.user.id;
-
+      console.log('DEBUG: handleSendMessage called', { user: socket.user, data });
       // Validate input
       if (!receiverId || !content) {
-        socket.emit('messageError', {
-          error: 'Receiver ID and content are required',
-          timestamp: new Date()
-        });
+        socket.emit('messageError', { error: 'Receiver ID and content are required', timestamp: new Date() });
         return;
       }
-
       // Check if receiver exists
       const receiver = await User.findByPk(receiverId);
       if (!receiver) {
-        socket.emit('messageError', {
-          error: 'Receiver not found',
-          timestamp: new Date()
-        });
+        socket.emit('messageError', { error: 'Receiver not found', timestamp: new Date() });
         return;
       }
-
+      // (Optional) Restrict messaging to accepted coach-client pairs
+      // ... (your existing logic here) ...
       // Create or find conversation
       const conversation = await Conversation.findOrCreateConversation(senderId, receiverId);
-      
       // Create message
       const message = await Message.create({
         sender_id: senderId,
@@ -114,88 +124,32 @@ class MessageHandler {
         file_url: fileUrl,
         file_name: fileName,
         file_size: fileSize,
-        conversation_id: conversation.conversation_id
+        conversation_id: conversation.id // Use UUID
       });
-
       // Update conversation
       await conversation.update({
         last_message_id: message.id,
         last_message_at: message.sent_at,
-        // Increment unread count for receiver
-        ...(conversation.user1_id === receiverId 
+        ...(conversation.user1_id === receiverId
           ? { unread_count_user1: conversation.unread_count_user1 + 1 }
           : { unread_count_user2: conversation.unread_count_user2 + 1 })
       });
-
       // Get full message data with sender info
       const fullMessage = await Message.findByPk(message.id, {
-        include: [
-          {
-            model: User,
-            as: 'sender',
-            attributes: ['id', 'name', 'role']
-          }
-        ]
+        include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'role'] }]
       });
-
-      const messageData = {
-        id: message.id,
-        senderId: senderId,
-        receiverId: receiverId,
-        content: message.content,
-        messageType: message.message_type,
-        fileUrl: message.file_url,
-        fileName: message.file_name,
-        fileSize: message.file_size,
-        conversationId: message.conversation_id,
-        sentAt: message.sent_at,
-        isRead: message.is_read,
-        sender: {
-          id: socket.user.id,
-          name: socket.user.name,
-          role: socket.user.role
-        }
-      };
-
-      // Emit to sender (confirmation)
-      socket.emit('messageSent', {
-        ...messageData,
-        timestamp: new Date()
-      });
-
+      // Emit to sender
+      socket.emit('messageSent', { ...fullMessage.toJSON(), timestamp: new Date() });
       // Emit to receiver if online
       const receiverSocket = this.activeUsers.get(receiverId);
       if (receiverSocket) {
-        this.io.to(receiverSocket.socketId).emit('messageReceived', {
-          ...messageData,
-          timestamp: new Date()
-        });
+        this.io.to(receiverSocket.socketId).emit('messageReceived', { ...fullMessage.toJSON(), timestamp: new Date() });
       }
-
-      // Emit to receiver's personal room (for multiple devices)
-      this.io.to(`user_${receiverId}`).emit('newMessage', {
-        ...messageData,
-        timestamp: new Date()
-      });
-
-      logger.info('Message sent successfully', {
-        messageId: message.id,
-        senderId,
-        receiverId,
-        conversationId: conversation.conversation_id
-      });
-
+      this.io.to(`user_${receiverId}`).emit('newMessage', { ...fullMessage.toJSON(), timestamp: new Date() });
+      console.log('DEBUG: Message sent and saved', { messageId: message.id });
     } catch (error) {
-      logger.error('Send message error:', {
-        error: error.message,
-        userId: socket.user.id,
-        data
-      });
-      
-      socket.emit('messageError', {
-        error: 'Failed to send message',
-        timestamp: new Date()
-      });
+      console.error('Send message error:', error);
+      socket.emit('messageError', { error: error.message, timestamp: new Date() });
     }
   }
 

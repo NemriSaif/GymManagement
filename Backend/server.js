@@ -33,6 +33,7 @@ const eventRoutes = require('./src/modules/events/routes/eventRoutes');
 const newsRoutes = require('./src/modules/news/routes/newsRoutes');
 const { processEventScheduledPublishing } = require('./src/modules/events/services/eventPublishJob');
 const { processNewsScheduledPublishing } = require('./src/modules/news/services/newsPublishJob');
+const { defineAssociations } = require('./src/database/associations');
 
 const app = express();
 
@@ -150,6 +151,9 @@ cron.schedule('* * * * *', async () => {
     logger.error('News publish job error:', e);
   }
 });
+
+// After all routes and models are imported, before starting the server:
+defineAssociations();
 
 // 404 handler
 app.use('*', (req, res) => {
