@@ -111,8 +111,38 @@ class MessageHandler {
         socket.emit('messageError', { error: 'Receiver not found', timestamp: new Date() });
         return;
       }
-      // (Optional) Restrict messaging to accepted coach-client pairs
-      // ... (your existing logic here) ...
+      // Restrict messaging to accepted coach-client pairs unless sender is admin
+      if (socket.user.role !== 'admin') {
+        const senderRole = socket.user.role;
+        const receiverRole = receiver.role;
+        let allowed = true;
+        if (
+          (senderRole === 'client' && receiverRole === 'coach') ||
+          (senderRole === 'coach' && receiverRole === 'client')
+        ) {
+          let clientId, coachId;
+          if (senderRole === 'client') {
+            clientId = senderId;
+            coachId = receiverId;
+          } else {
+            clientId = receiverId;
+            coachId = senderId;
+          }
+          const request = await CoachRequest.findOne({
+            where: { client_id: clientId, coach_id: coachId, status: 'accepted' }
+          });
+          if (!request) {
+            allowed = false;
+          }
+        }
+        if (!allowed) {
+          socket.emit('messageError', {
+            error: 'You can only message this user after your coach request is accepted.',
+            timestamp: new Date()
+          });
+          return;
+        }
+      }
       // Create or find conversation
       const conversation = await Conversation.findOrCreateConversation(senderId, receiverId);
       // Create message

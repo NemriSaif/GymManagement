@@ -34,6 +34,8 @@ const newsRoutes = require('./src/modules/news/routes/newsRoutes');
 const { processEventScheduledPublishing } = require('./src/modules/events/services/eventPublishJob');
 const { processNewsScheduledPublishing } = require('./src/modules/news/services/newsPublishJob');
 const { defineAssociations } = require('./src/database/associations');
+const workoutPlanRoutes = require('./src/modules/workoutPlans/routes');
+const dietPlanRoutes = require('./src/modules/dietPlans/routes');
 
 const app = express();
 
@@ -116,6 +118,8 @@ app.use('/api/email', emailTestRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/news', newsRoutes);
+app.use('/api/workout-plans', workoutPlanRoutes);
+app.use('/api/diet-plans', dietPlanRoutes);
 
 // Schedule waitlist reservation job to run every minute
 cron.schedule('* * * * *', async () => {
