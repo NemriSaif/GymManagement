@@ -31,6 +31,8 @@ const { processExpiredReservations } = require('./src/modules/bookings/services/
 const { processBookingReminders } = require('./src/modules/bookings/services/bookingReminderJob');
 const eventRoutes = require('./src/modules/events/routes/eventRoutes');
 const newsRoutes = require('./src/modules/news/routes/newsRoutes');
+const { processEventScheduledPublishing } = require('./src/modules/events/services/eventPublishJob');
+const { processNewsScheduledPublishing } = require('./src/modules/news/services/newsPublishJob');
 
 const app = express();
 
@@ -129,6 +131,23 @@ cron.schedule('*/5 * * * *', async () => {
     await processBookingReminders();
   } catch (e) {
     logger.error('Booking reminder job error:', e);
+  }
+});
+
+// Schedule event publish job to run every minute
+cron.schedule('* * * * *', async () => {
+  try {
+    await processEventScheduledPublishing();
+  } catch (e) {
+    logger.error('Event publish job error:', e);
+  }
+});
+// Schedule news publish job to run every minute
+cron.schedule('* * * * *', async () => {
+  try {
+    await processNewsScheduledPublishing();
+  } catch (e) {
+    logger.error('News publish job error:', e);
   }
 });
 

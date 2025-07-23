@@ -53,6 +53,17 @@ const Event = sequelize.define('Event', {
     type: DataTypes.BOOLEAN,
     allowNull: false,
     defaultValue: true
+  },
+  publish_at: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    comment: 'When the event should be published (if scheduled)'
+  },
+  published: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    comment: 'Whether the event is visible to users'
   }
 }, {
   tableName: 'events',

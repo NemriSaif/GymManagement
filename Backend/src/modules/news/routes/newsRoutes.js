@@ -22,6 +22,17 @@ router.post(
   adminOnly,
   body('title').notEmpty().withMessage('Title is required'),
   body('content').notEmpty().withMessage('Content is required'),
+  body('publish_at')
+    .optional()
+    .isISO8601().withMessage('Publish time must be a valid date')
+    .custom((value) => {
+      const now = new Date();
+      const minTime = new Date(now.getTime() + 15 * 60 * 1000);
+      if (new Date(value) < minTime) {
+        throw new Error('Publish time must be at least 15 minutes in the future');
+      }
+      return true;
+    }),
   handleValidationErrors,
   NewsController.createNews
 );
@@ -33,6 +44,17 @@ router.put(
   param('id').isUUID().withMessage('News ID must be a valid UUID'),
   body('title').optional().notEmpty().withMessage('Title cannot be empty'),
   body('content').optional().notEmpty().withMessage('Content cannot be empty'),
+  body('publish_at')
+    .optional()
+    .isISO8601().withMessage('Publish time must be a valid date')
+    .custom((value) => {
+      const now = new Date();
+      const minTime = new Date(now.getTime() + 15 * 60 * 1000);
+      if (new Date(value) < minTime) {
+        throw new Error('Publish time must be at least 15 minutes in the future');
+      }
+      return true;
+    }),
   handleValidationErrors,
   NewsController.updateNews
 );

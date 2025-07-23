@@ -24,6 +24,17 @@ router.post(
   body('date').isISO8601().withMessage('Date is required and must be a valid date'),
   body('description').notEmpty().withMessage('Description is required'),
   body('location').notEmpty().withMessage('Location is required'),
+  body('publish_at')
+    .optional()
+    .isISO8601().withMessage('Publish time must be a valid date')
+    .custom((value) => {
+      const now = new Date();
+      const minTime = new Date(now.getTime() + 15 * 60 * 1000);
+      if (new Date(value) < minTime) {
+        throw new Error('Publish time must be at least 15 minutes in the future');
+      }
+      return true;
+    }),
   handleValidationErrors,
   EventController.createEvent
 );
@@ -37,6 +48,17 @@ router.put(
   body('date').optional().isISO8601().withMessage('Date must be a valid date'),
   body('description').optional().notEmpty().withMessage('Description cannot be empty'),
   body('location').optional().notEmpty().withMessage('Location cannot be empty'),
+  body('publish_at')
+    .optional()
+    .isISO8601().withMessage('Publish time must be a valid date')
+    .custom((value) => {
+      const now = new Date();
+      const minTime = new Date(now.getTime() + 15 * 60 * 1000);
+      if (new Date(value) < minTime) {
+        throw new Error('Publish time must be at least 15 minutes in the future');
+      }
+      return true;
+    }),
   handleValidationErrors,
   EventController.updateEvent
 );

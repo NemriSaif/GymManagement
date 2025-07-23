@@ -35,6 +35,17 @@ const News = sequelize.define('News', {
       key: 'id'
     }
   },
+  publish_at: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    comment: 'When the news should be published (if scheduled)'
+  },
+  published: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    comment: 'Whether the news is visible to users'
+  },
   banner_url: {
     type: DataTypes.STRING,
     allowNull: true,
