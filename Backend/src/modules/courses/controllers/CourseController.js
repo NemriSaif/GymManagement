@@ -16,6 +16,10 @@ class CourseController {
       const adminId = req.user.id;
       const courseData = req.body;
 
+      if (courseData && typeof courseData.gender === 'object' && courseData.gender !== null) {
+        courseData.gender = courseData.gender.value;
+      }
+
       const course = await CourseService.createCourse(courseData, adminId);
 
       res.status(201).json({
@@ -141,6 +145,11 @@ class CourseController {
       const { id } = req.params;
       const adminId = req.user.id;
       const updateData = req.body;
+
+      // Normalize gender if frontend sends an object like { value, label }
+      if (updateData && typeof updateData.gender === 'object' && updateData.gender !== null) {
+        updateData.gender = updateData.gender.value;
+      }
 
       const course = await CourseService.updateCourse(id, updateData, adminId);
 

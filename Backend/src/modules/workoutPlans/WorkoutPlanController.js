@@ -1,7 +1,164 @@
 const WorkoutPlan = require('./models/WorkoutPlan');
-const CoachRequest = require('../coaches/models/CoachRequest.js');
+const User = require('../users/models/User');
+const CoachRequest = require('../coaches/models/CoachRequest');
+const { Op } = require('sequelize');
 
 module.exports = {
+  // Admin functions for viewing and managing existing workout plans
+  async adminListAll(req, res) {
+    try {
+      const { page = 1, limit = 10, search } = req.query;
+      const offset = (page - 1) * limit;
+      
+      let whereClause = {};
+      if (search) {
+        whereClause = {
+          [Op.or]: [
+            { title: { [Op.like]: `%${search}%` } },
+            { description: { [Op.like]: `%${search}%` } }
+          ]
+        };
+      }
+
+      const plans = await WorkoutPlan.findAndCountAll({
+        where: whereClause,
+        include: [
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          },
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          }
+        ],
+        limit: parseInt(limit),
+        offset: parseInt(offset),
+        order: [['created_at', 'DESC']]
+      });
+
+      res.json({
+        success: true,
+        data: plans.rows,
+        pagination: {
+          currentPage: parseInt(page),
+          totalPages: Math.ceil(plans.count / limit),
+          totalItems: plans.count,
+          itemsPerPage: parseInt(limit)
+        }
+      });
+    } catch (error) {
+      console.error('Admin list workout plans error:', error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  // Admin can create workout plans for testing
+  async adminCreate(req, res) {
+    try {
+      const { 
+        title, 
+        description, 
+        coach_id, 
+        client_id, 
+        exercises = [], 
+        duration_weeks,
+        level = 'beginner',
+        category = 'strength'
+      } = req.body;
+      
+      if (!coach_id || !client_id) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'coach_id and client_id are required' 
+        });
+      }
+
+      const plan = await WorkoutPlan.create({
+        title,
+        description,
+        coach_id,
+        client_id,
+        exercises,
+        duration_weeks,
+        level,
+        category
+      });
+
+      res.status(201).json({ success: true, data: plan });
+    } catch (error) {
+      console.error('Admin create workout plan error:', error);
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
+  async adminUpdate(req, res) {
+    try {
+      const { planId } = req.params;
+      const { 
+        title, 
+        description, 
+        exercises,
+        duration_weeks,
+        level,
+        category
+      } = req.body;
+      
+      const plan = await WorkoutPlan.findByPk(planId, {
+        include: [
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          },
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          }
+        ]
+      });
+      
+      if (!plan) {
+        return res.status(404).json({ success: false, message: 'Workout plan not found.' });
+      }
+
+      // Update the plan
+      await plan.update({
+        title: title || plan.title,
+        description: description || plan.description,
+        exercises: exercises !== undefined ? exercises : plan.exercises,
+        duration_weeks: duration_weeks || plan.duration_weeks,
+        level: level || plan.level,
+        category: category || plan.category
+      });
+
+      res.json({ success: true, data: plan });
+    } catch (error) {
+      console.error('Admin update workout plan error:', error);
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
+  async adminDelete(req, res) {
+    try {
+      const { planId } = req.params;
+      const plan = await WorkoutPlan.findByPk(planId);
+      
+      if (!plan) {
+        return res.status(404).json({ success: false, message: 'Workout plan not found.' });
+      }
+
+      await plan.destroy();
+      res.json({ success: true, message: 'Workout plan deleted successfully.' });
+    } catch (error) {
+      console.error('Admin delete workout plan error:', error);
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
   // Coach assigns a workout plan to a client
   async assignPlan(req, res) {
     try {

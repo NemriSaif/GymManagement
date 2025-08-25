@@ -47,5 +47,21 @@ module.exports = {
     } catch (error) {
       res.status(400).json({ success: false, message: error.message });
     }
+  },
+
+  // Admin views all coach requests for monitoring
+  async adminListAll(req, res) {
+    try {
+      const { page = 1, limit = 10, search, status } = req.query;
+      const result = await CoachRequestService.adminListAll({
+        page: parseInt(page),
+        limit: parseInt(limit),
+        search,
+        status
+      });
+      res.json({ success: true, ...result });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
   }
 }; 

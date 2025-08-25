@@ -1,0 +1,51 @@
+CREATE FORM CATEGORY DROPDOWN UPDATE:
+
+<!-- Replace the category div in CREATE form -->
+<div>
+  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+    Category
+  </label>
+  <select
+    value={showCustomCategory ? 'other' : formData.category}
+    onChange={(e) => {
+      if (e.target.value === 'other') {
+        setShowCustomCategory(true);
+        setFormData(prev => ({ ...prev, category: '' }));
+      } else {
+        setShowCustomCategory(false);
+        setCustomCategory('');
+        setFormData(prev => ({ ...prev, category: e.target.value }));
+      }
+    }}
+    className="w-full px-4 py-4 h-16 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-lg leading-relaxed"
+  >
+    {categories.map(category => (
+      <option key={category} value={category} className="py-2">
+        {category.charAt(0).toUpperCase() + category.slice(1).replace('_', ' ')}
+      </option>
+    ))}
+    <option value="other" className="py-2">Other (Custom)</option>
+  </select>
+  
+  {showCustomCategory && (
+    <input
+      type="text"
+      value={customCategory}
+      onChange={(e) => {
+        setCustomCategory(e.target.value);
+        setFormData(prev => ({ ...prev, category: e.target.value }));
+      }}
+      placeholder="Enter custom category..."
+      className="w-full px-4 py-4 h-16 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-lg mt-3"
+    />
+  )}
+</div>
+
+GENDER DROPDOWN UPDATE:
+className="w-full px-4 py-4 h-16 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-lg leading-relaxed"
+
+COACH DROPDOWN UPDATE:
+className="w-full px-4 py-4 h-16 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-400 bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-lg leading-relaxed"
+
+OPTION UPDATE:
+className="py-2"

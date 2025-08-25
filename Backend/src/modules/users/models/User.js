@@ -1,3 +1,4 @@
+
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../../../config/database');
 
@@ -34,6 +35,16 @@ const User = sequelize.define('User', {
     type: DataTypes.ENUM('client', 'coach', 'admin'),
     allowNull: false,
     defaultValue: 'client'
+  },
+  is_active: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true
+  },
+  is_blocked: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
   }
 }, {
   tableName: 'users',

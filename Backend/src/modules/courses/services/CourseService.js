@@ -28,10 +28,14 @@ class CourseService {
       } = courseData;
 
       // Validate coach exists and is active
-      const coach = await Coach.findOne({
+      const coach = await User.findOne({
         where: { 
           id: coach_id,
-          is_blocked: false 
+          role: 'coach',
+          [Op.or]: [
+            { is_blocked: false },
+            { is_blocked: null }
+          ]
         }
       });
 
@@ -182,6 +186,14 @@ class CourseService {
 
       const result = await Course.findAndCountAll({
         where: whereConditions,
+        include: [
+          {
+            model: require('../../users/models/User'),
+            as: 'coach',
+            attributes: ['id', 'name', 'email'],
+            required: false // LEFT JOIN to include courses even if coach is missing
+          }
+        ],
         order: [['start_time', 'ASC']],
         limit: parseInt(limit),
         offset: parseInt(offset)
@@ -244,10 +256,14 @@ class CourseService {
 
       // Validate coach if being updated
       if (coach_id) {
-        const coach = await Coach.findOne({
+        const coach = await User.findOne({
           where: { 
             id: coach_id,
-            is_blocked: false 
+            role: 'coach',
+            [Op.or]: [
+              { is_blocked: false },
+              { is_blocked: null }
+            ]
           }
         });
 

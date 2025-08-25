@@ -22,10 +22,12 @@ router.post(
   adminOnly,
   body('title').notEmpty().withMessage('Title is required'),
   body('content').notEmpty().withMessage('Content is required'),
+  // If publishing now, accept null publish_at; enforce 15 min only when scheduling
   body('publish_at')
-    .optional()
-    .isISO8601().withMessage('Publish time must be a valid date')
-    .custom((value) => {
+    .optional({ nullable: true })
+    .custom((value, { req }) => {
+      if (req.body.published === true) return true;
+      if (value == null || value === '') return true;
       const now = new Date();
       const minTime = new Date(now.getTime() + 15 * 60 * 1000);
       if (new Date(value) < minTime) {
@@ -45,9 +47,10 @@ router.put(
   body('title').optional().notEmpty().withMessage('Title cannot be empty'),
   body('content').optional().notEmpty().withMessage('Content cannot be empty'),
   body('publish_at')
-    .optional()
-    .isISO8601().withMessage('Publish time must be a valid date')
-    .custom((value) => {
+    .optional({ nullable: true })
+    .custom((value, { req }) => {
+      if (req.body.published === true) return true;
+      if (value == null || value === '') return true;
       const now = new Date();
       const minTime = new Date(now.getTime() + 15 * 60 * 1000);
       if (new Date(value) < minTime) {

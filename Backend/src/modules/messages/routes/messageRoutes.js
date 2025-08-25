@@ -5,13 +5,27 @@ const { roleMiddleware } = require('../../auth/middleware/roleMiddleware');
 const { UPLOAD } = require('../../../config/constants');
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
 
 const router = express.Router();
 
 // Configure multer for file uploads
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, path.join(UPLOAD.UPLOAD_PATH, 'messages/'));
+    // Save into the server-level uploads directory that is statically served
+    const configuredPath = UPLOAD.UPLOAD_PATH; // can be absolute or relative
+    const baseUploads = path.isAbsolute(configuredPath)
+      ? configuredPath
+      : path.join(process.cwd(), configuredPath);
+    const dest = path.join(baseUploads, 'messages');
+    try {
+      if (!fs.existsSync(dest)) {
+        fs.mkdirSync(dest, { recursive: true });
+      }
+    } catch (e) {
+      return cb(e);
+    }
+    cb(null, dest);
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);

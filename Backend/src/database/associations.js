@@ -1,19 +1,26 @@
-const User = require('../modules/users/models/User');
-const Client = require('../modules/clients/models/Client');
-const Coach = require('../modules/coaches/models/Coach');
-const Course = require('../modules/courses/models/Course');
-const Booking = require('../modules/bookings/models/Booking');
-const Message = require('../modules/messages/models/Message');
-const Conversation = require('../modules/messages/models/Conversation');
-const Attendance = require('../modules/attendance/models/Attendance');
-const GamificationBadge = require('../modules/gamification/models/GamificationBadge');
-const CoachRequest = require('../modules/coaches/models/CoachRequest');
-const WorkoutPlan = require('../modules/workoutPlans/models/WorkoutPlan');
-const DietPlan = require('../modules/dietPlans/models/DietPlan');
-const ProgressLog = require('../modules/progressLogs/models/ProgressLog');
-const News = require('../modules/news/models/News');
-const Event = require('../modules/events/models/Event');
-const InvitationToken = require('../modules/auth/models/InvitationToken');
+const { sequelize } = require('../config/database');
+const { DataTypes } = require('sequelize');
+
+let User = require('../modules/users/models/User');
+let Client = require('../modules/clients/models/Client');
+let Coach = require('../modules/coaches/models/Coach');
+let Course = require('../modules/courses/models/Course');
+let CourseTemplate = require('../modules/courses/models/CourseTemplate');
+let CourseInstance = require('../modules/courses/models/CourseInstance');
+let Booking = require('../modules/bookings/models/Booking');
+let Message = require('../modules/messages/models/Message');
+let Conversation = require('../modules/messages/models/Conversation');
+let Attendance = require('../modules/attendance/models/Attendance');
+let GamificationBadge = require('../modules/gamification/models/GamificationBadge');
+let CoachRequest = require('../modules/coaches/models/CoachRequest');
+let WorkoutPlan = require('../modules/workoutPlans/models/WorkoutPlan');
+let DietPlan = require('../modules/dietPlans/models/DietPlan');
+let ProgressLog = require('../modules/progressLogs/models/ProgressLog');
+let News = require('../modules/news/models/News');
+let Event = require('../modules/events/models/Event');
+let InvitationToken = require('../modules/auth/models/InvitationToken');
+
+// Models are required directly above and expected to be Sequelize model instances
 
 // Define associations
 function defineAssociations() {
@@ -49,6 +56,28 @@ function defineAssociations() {
     as: 'coach'
   });
 
+  // User - CourseTemplate relationships (Coach teaches)
+  User.hasMany(CourseTemplate, {
+    foreignKey: 'coach_id',
+    as: 'courseTemplates'
+  });
+  
+  CourseTemplate.belongsTo(User, {
+    foreignKey: 'coach_id',
+    as: 'coach'
+  });
+
+  // CourseTemplate - CourseInstance relationships
+  CourseTemplate.hasMany(CourseInstance, {
+    foreignKey: 'template_id',
+    as: 'instances'
+  });
+  
+  CourseInstance.belongsTo(CourseTemplate, {
+    foreignKey: 'template_id',
+    as: 'template'
+  });
+
   // User - Booking relationships
   User.hasMany(Booking, {
     foreignKey: 'user_id',
@@ -69,6 +98,17 @@ function defineAssociations() {
   Booking.belongsTo(Course, {
     foreignKey: 'course_id',
     as: 'bookingCourse'
+  });
+
+  // CourseInstance - Booking relationships
+  CourseInstance.hasMany(Booking, {
+    foreignKey: 'course_instance_id',
+    as: 'instanceBookings'
+  });
+  
+  Booking.belongsTo(CourseInstance, {
+    foreignKey: 'course_instance_id',
+    as: 'bookingInstance'
   });
 
   // Many-to-many: User - Course through Booking

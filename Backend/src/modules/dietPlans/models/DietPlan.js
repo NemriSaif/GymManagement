@@ -33,6 +33,27 @@ const DietPlan = sequelize.define('DietPlan', {
   notes: {
     type: DataTypes.TEXT,
     allowNull: true
+  },
+  total_calories: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  total_protein: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  total_carbs: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  total_fat: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  goal: {
+    type: DataTypes.ENUM('weight_loss', 'weight_gain', 'maintenance', 'muscle_gain'),
+    allowNull: true,
+    defaultValue: 'maintenance'
   }
 }, {
   tableName: 'diet_plans',

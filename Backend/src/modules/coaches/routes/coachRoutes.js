@@ -5,6 +5,7 @@ const authMiddleware = require('../../auth/middleware/authMiddleware');
 const { adminOnly } = require('../../auth/middleware/roleMiddleware');
 const CoachRequestController = require('../controllers/CoachRequestController');
 const { coachOnly, clientOnly } = require('../../auth/middleware/roleMiddleware');
+const User = require('../../users/models/User'); // Correct import path
 
 /**
  * @route   POST /api/coaches/invite
@@ -16,7 +17,7 @@ router.post('/invite',
   adminOnly, 
   async (req, res) => {
     try {
-      const { email, firstName, lastName, phone, specialties } = req.body;
+      const { email, firstName, lastName } = req.body;
       
       // Validation
       if (!email || !firstName || !lastName) {
@@ -35,13 +36,11 @@ router.post('/invite',
         });
       }
 
-      // Create coach invitation
+      // Create coach invitation with required data for email template
       const result = await CoachInvitationService.createCoachInvitation({
         email,
         firstName,
-        lastName,
-        phone,
-        specialties: Array.isArray(specialties) ? specialties : []
+        lastName
       }, req.user.id);
 
       res.status(201).json({
@@ -212,5 +211,8 @@ router.post('/requests/:requestId/respond', authMiddleware, coachOnly, CoachRequ
 
 // Client checks the status of their request to a specific coach
 router.get('/requests/status/:coachId', authMiddleware, clientOnly, CoachRequestController.checkRequestStatus);
+
+// Admin views all coach requests (for monitoring)
+router.get('/requests/admin/all', authMiddleware, adminOnly, CoachRequestController.adminListAll);
 
 module.exports = router;

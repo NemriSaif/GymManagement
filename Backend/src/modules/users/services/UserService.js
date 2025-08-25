@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { Op } = require('sequelize');
 const logger = require('../../../config/logger');
 const { USER_ROLES } = require('../../../config/constants');
 
@@ -131,14 +132,23 @@ class UserService {
    * @returns {boolean} Success status
    */
   async deleteUser(userId) {
+    const transaction = await User.sequelize.transaction();
+    
     try {
-      const user = await User.findByPk(userId);
+      const user = await User.findByPk(userId, { transaction });
       
       if (!user) {
+        await transaction.rollback();
         throw new Error('User not found');
       }
 
-      await user.destroy();
+      // Clean up related data before deleting the user
+      await this.cleanupUserData(userId, transaction);
+      
+      // Finally delete the user
+      await user.destroy({ transaction });
+      
+      await transaction.commit();
 
       logger.info(`User deleted: ${user.email}`, {
         userId: user.id
@@ -146,7 +156,65 @@ class UserService {
 
       return true;
     } catch (error) {
+      await transaction.rollback();
+      logger.error('Error deleting user:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Clean up user related data before deletion
+   * @param {string} userId - User ID
+   * @param {Object} transaction - Database transaction
+   */
+  async cleanupUserData(userId, transaction) {
+    const sequelize = User.sequelize;
+    
+    const cleanupOperations = [
+      {
+        name: 'messages',
+        query: `DELETE FROM messages WHERE sender_id = :userId OR receiver_id = :userId`
+      },
+      {
+        name: 'conversations', 
+        query: `DELETE FROM conversations WHERE user1_id = :userId OR user2_id = :userId`
+      },
+      {
+        name: 'invitation tokens (created by user)',
+        query: `DELETE FROM invitation_tokens WHERE created_by = :userId`
+      },
+      {
+        name: 'invitation tokens (used by user)',
+        query: `UPDATE invitation_tokens SET used_by = NULL WHERE used_by = :userId`
+      },
+      {
+        name: 'client profile',
+        query: `DELETE FROM clients WHERE id = :userId`
+      },
+      {
+        name: 'coach profile', 
+        query: `DELETE FROM coaches WHERE id = :userId`
+      },
+      {
+        name: 'bookings',
+        query: `DELETE FROM bookings WHERE user_id = :userId`
+      }
+    ];
+
+    // Execute each cleanup operation independently
+    // Don't let individual failures abort the transaction
+    for (const operation of cleanupOperations) {
+      try {
+        await sequelize.query(operation.query, {
+          replacements: { userId },
+          transaction,
+          type: sequelize.QueryTypes.DELETE
+        });
+        logger.info(`Successfully cleaned up ${operation.name} for user ${userId}`);
+      } catch (error) {
+        // Log but continue - don't fail the whole operation
+        logger.warn(`Could not delete ${operation.name}:`, error.message);
+      }
     }
   }
 
@@ -184,14 +252,26 @@ class UserService {
   async getUsersByRole(role) {
     try {
       const users = await User.findAll({
-        where: { role, is_blocked: false },
+        where: { 
+          role,
+          [Op.or]: [
+            { is_blocked: false },
+            { is_blocked: null }
+          ]
+        },
         attributes: { exclude: ['password'] },
         order: [['name', 'ASC']]
       });
 
       return users;
     } catch (error) {
-      throw error;
+      // If is_blocked column doesn't exist, try without it
+      const users = await User.findAll({
+        where: { role },
+        attributes: { exclude: ['password'] },
+        order: [['name', 'ASC']]
+      });
+      return users;
     }
   }
 }

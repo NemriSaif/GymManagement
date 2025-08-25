@@ -48,7 +48,7 @@ class MessageService {
 
         return {
           id: conv.id,
-          conversationId: conv.conversation_id,
+          conversationId: conv.id,
           otherUser: {
             id: otherUser.id,
             name: otherUser.name,
@@ -82,11 +82,26 @@ class MessageService {
   async getMessages(userId, otherUserId, { page = 1, limit = 50 } = {}) {
     try {
       const offset = (page - 1) * limit;
-      const conversationId = Message.generateConversationId(userId, otherUserId);
+      
+      // Find the conversation between these two users
+      const conversation = await Conversation.findOrCreateConversation(userId, otherUserId);
+      
+      if (!conversation) {
+        return {
+          messages: [],
+          conversationId: null,
+          pagination: {
+            page: parseInt(page),
+            limit: parseInt(limit),
+            total: 0,
+            hasMore: false
+          }
+        };
+      }
 
       const messages = await Message.findAll({
         where: {
-          conversation_id: conversationId,
+          conversation_id: conversation.id,
           is_deleted: false
         },
         include: [
@@ -103,7 +118,7 @@ class MessageService {
 
       return {
         messages: messages.reverse(),
-        conversationId,
+        conversationId: conversation.id,
         pagination: {
           page: parseInt(page),
           limit: parseInt(limit),
@@ -131,6 +146,14 @@ class MessageService {
       // Create or find conversation
       const conversation = await Conversation.findOrCreateConversation(senderId, receiverId);
       
+      if (!conversation) {
+        throw new Error('Failed to create or find conversation');
+      }
+      
+      if (!conversation.id) {
+        throw new Error('Conversation ID is null or undefined');
+      }
+      
       // Create message
       const message = await Message.create({
         sender_id: senderId,
@@ -140,7 +163,7 @@ class MessageService {
         file_url: fileData?.url || null,
         file_name: fileData?.name || null,
         file_size: fileData?.size || null,
-        conversation_id: conversation.conversation_id
+        conversation_id: conversation.id
       });
 
       // Update conversation
@@ -168,7 +191,7 @@ class MessageService {
         messageId: message.id,
         senderId,
         receiverId,
-        conversationId: conversation.conversation_id
+        conversationId: conversation.id
       });
 
       return fullMessage;

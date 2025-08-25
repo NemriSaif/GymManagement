@@ -1,5 +1,7 @@
 const Booking = require('../models/Booking');
 const Course = require('../../courses/models/Course');
+const CourseInstance = require('../../courses/models/CourseInstance');
+const CourseTemplate = require('../../courses/models/CourseTemplate');
 const { BOOKING_STATUS } = require('../../../config/constants');
 const { Sequelize } = require('sequelize');
 const Client = require('../../clients/models/Client');
@@ -176,6 +178,122 @@ class BookingService {
       booking_date: b.booking_date,
       status: b.status
     }));
+  }
+
+  /**
+   * Create a new booking for a user and course instance (recurring course)
+   */
+  async createInstanceBooking(userId, courseInstanceId) {
+    return await Booking.sequelize.transaction(async (t) => {
+      // Find course instance
+      const instance = await CourseInstance.findByPk(courseInstanceId, {
+        include: [{
+          model: CourseTemplate,
+          as: 'template'
+        }],
+        transaction: t
+      });
+      
+      if (!instance) throw new Error('Course instance not found');
+      if (instance.is_cancelled) throw new Error('Course instance is cancelled');
+      if (instance.status === 'completed') throw new Error('Course instance is already completed');
+
+      const template = instance.template;
+      const capacity = instance.capacity_override || template.capacity;
+
+      // Check current bookings for this instance
+      const currentBookings = await Booking.count({
+        where: {
+          course_instance_id: courseInstanceId,
+          status: 'confirmed'
+        },
+        transaction: t
+      });
+
+      if (currentBookings >= capacity) throw new Error('Course instance is full');
+
+      // Gender restriction
+      if (template.gender === 'female_only') {
+        const client = await Client.findByPk(userId, { transaction: t });
+        if (!client || client.gender !== 'female') {
+          throw new Error('This course is restricted to female clients only');
+        }
+      }
+
+      // Check if user already booked this instance
+      const existingBooking = await Booking.findOne({
+        where: {
+          user_id: userId,
+          course_instance_id: courseInstanceId
+        },
+        transaction: t
+      });
+
+      if (existingBooking) {
+        if (existingBooking.status === 'confirmed') {
+          throw new Error('You have already booked this course instance');
+        } else if (existingBooking.status === 'cancelled') {
+          // Reactivate cancelled booking
+          existingBooking.status = 'confirmed';
+          existingBooking.booking_date = new Date();
+          await existingBooking.save({ transaction: t });
+          return existingBooking;
+        }
+      }
+
+      // Create new booking
+      const booking = await Booking.create({
+        user_id: userId,
+        course_instance_id: courseInstanceId,
+        status: 'confirmed'
+      }, { transaction: t });
+
+      // Load complete booking data
+      return await Booking.findByPk(booking.id, {
+        include: [
+          {
+            model: User,
+            as: 'user',
+            attributes: ['id', 'name', 'email']
+          },
+          {
+            model: CourseInstance,
+            as: 'courseInstance',
+            include: [{
+              model: CourseTemplate,
+              as: 'template'
+            }]
+          }
+        ],
+        transaction: t
+      });
+    });
+  }
+
+  /**
+   * Cancel a booking for a course instance
+   */
+  async cancelInstanceBooking(userId, courseInstanceId) {
+    return await Booking.sequelize.transaction(async (t) => {
+      const booking = await Booking.findOne({
+        where: {
+          user_id: userId,
+          course_instance_id: courseInstanceId,
+          status: 'confirmed'
+        },
+        transaction: t
+      });
+
+      if (!booking) {
+        throw new Error('Booking not found or already cancelled');
+      }
+
+      // Update booking status
+      booking.status = 'cancelled';
+      await booking.save({ transaction: t });
+
+      return booking;
+    });
   }
 }
 

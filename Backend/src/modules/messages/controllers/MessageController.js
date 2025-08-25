@@ -70,8 +70,11 @@ class MessageController {
       // Handle file upload if present
       let fileData = null;
       if (req.file) {
+        const host = req.get('host');
+        const protocol = req.protocol;
+        const absoluteUrl = `${protocol}://${host}/uploads/messages/${req.file.filename}`;
         fileData = {
-          url: `/uploads/${req.file.filename}`,
+          url: absoluteUrl,
           name: req.file.originalname,
           size: req.file.size
         };
@@ -103,7 +106,19 @@ class MessageController {
 
       res.status(201).json({
         success: true,
-        data: { message },
+        data: {
+          message: {
+            id: message.id,
+            sender_id: message.sender_id,
+            receiver_id: message.receiver_id,
+            content: message.content,
+            message_type: message.message_type,
+            file_url: message.file_url,
+            file_name: message.file_name,
+            file_size: message.file_size,
+            sent_at: message.sent_at
+          }
+        },
         message: 'Message sent successfully'
       });
     } catch (error) {

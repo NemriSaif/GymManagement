@@ -10,7 +10,7 @@ const cron = require('node-cron');
 // Import configurations
 const { connectDatabase } = require('./src/config/database');
 const logger = require('./src/config/logger');
-const { PORT } = require('./src/config/constants');
+const { PORT, UPLOAD } = require('./src/config/constants');
 
 // Import Socket.IO server
 const SocketServer = require('./src/socket/socketServer');
@@ -26,6 +26,7 @@ const courseRoutes = require('./src/modules/courses/routes/courseRoutes');
 const messageRoutes = require('./src/modules/messages/routes/messageRoutes');
 const coachRoutes = require('./src/modules/coaches/routes/coachRoutes');
 const emailTestRoutes = require('./src/routes/emailTestRoutes');
+const uploadRoutes = require('./src/routes/uploadRoutes');
 const bookingRoutes = require('./src/modules/bookings/routes/bookingRoutes');
 const { processExpiredReservations } = require('./src/modules/bookings/services/waitlistReservationJob');
 const { processBookingReminders } = require('./src/modules/bookings/services/bookingReminderJob');
@@ -33,9 +34,11 @@ const eventRoutes = require('./src/modules/events/routes/eventRoutes');
 const newsRoutes = require('./src/modules/news/routes/newsRoutes');
 const { processEventScheduledPublishing } = require('./src/modules/events/services/eventPublishJob');
 const { processNewsScheduledPublishing } = require('./src/modules/news/services/newsPublishJob');
+const { startRecurringCoursesCron } = require('./src/services/cronService');
 const { defineAssociations } = require('./src/database/associations');
 const workoutPlanRoutes = require('./src/modules/workoutPlans/routes');
 const dietPlanRoutes = require('./src/modules/dietPlans/routes');
+const adminRoutes = require('./src/modules/admin/routes/adminRoutes');
 
 const app = express();
 
@@ -48,8 +51,11 @@ const socketServer = new SocketServer(server);
 // Make socket server available in routes
 app.socketServer = socketServer;
 
-// Security middleware
-app.use(helmet());
+// Security middleware (allow cross-origin loading of static uploads)
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginEmbedderPolicy: false
+}));
 
 // CORS configuration
 const corsOptions = {
@@ -78,8 +84,15 @@ const jsonLimit = process.env.JSON_LIMIT || '10mb';
 app.use(express.json({ limit: jsonLimit }));
 app.use(express.urlencoded({ extended: true, limit: jsonLimit }));
 
-// Static files
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Static files - serve from configured UPLOAD_PATH (absolute or relative to Backend root)
+const configuredUploads = UPLOAD.UPLOAD_PATH;
+const uploadsDir = path.isAbsolute(configuredUploads)
+  ? configuredUploads
+  : path.join(__dirname, configuredUploads);
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+}, express.static(uploadsDir));
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -109,12 +122,14 @@ app.get('/health', (req, res) => {
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/coaches', coachRoutes);
 app.use('/api/email', emailTestRoutes);
+app.use('/api/upload', uploadRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/news', newsRoutes);
@@ -184,6 +199,8 @@ async function startServer() {
       logger.info(`📚 API base URL: http://localhost:${PORT}/api`);
       logger.info(`🔌 Socket.IO enabled on port ${PORT}`);
       logger.info(`🔐 Environment: ${process.env.NODE_ENV || 'development'}`);
+      // Start recurring courses cron
+      startRecurringCoursesCron();
     });
 
     // Graceful shutdown

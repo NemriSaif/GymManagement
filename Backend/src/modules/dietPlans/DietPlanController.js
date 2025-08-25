@@ -1,7 +1,159 @@
 const DietPlan = require('./models/DietPlan');
-const CoachRequest = require('../coaches/models/CoachRequest.js');
+const User = require('../users/models/User');
+const CoachRequest = require('../coaches/models/CoachRequest');
+const { Op } = require('sequelize');
 
 module.exports = {
+  // Admin functions for viewing and managing existing diet plans
+  async adminListAll(req, res) {
+    try {
+      const { page = 1, limit = 10, search } = req.query;
+      const offset = (page - 1) * limit;
+      
+      let whereClause = {};
+      if (search) {
+        whereClause = {
+          [Op.or]: [
+            { meals: { [Op.like]: `%${search}%` } },
+            { notes: { [Op.like]: `%${search}%` } }
+          ]
+        };
+      }
+
+      const plans = await DietPlan.findAndCountAll({
+        where: whereClause,
+        include: [
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          },
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          }
+        ],
+        limit: parseInt(limit),
+        offset: parseInt(offset),
+        order: [['created_at', 'DESC']]
+      });
+
+      res.json({
+        success: true,
+        data: plans.rows,
+        pagination: {
+          currentPage: parseInt(page),
+          totalPages: Math.ceil(plans.count / limit),
+          totalItems: plans.count,
+          itemsPerPage: parseInt(limit)
+        }
+      });
+    } catch (error) {
+      console.error('Admin list diet plans error:', error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  // Admin can create diet plans for testing
+  async adminCreate(req, res) {
+    try {
+      const { 
+        meals, 
+        notes, 
+        coach_id, 
+        client_id, 
+        total_calories,
+        total_protein,
+        total_carbs,
+        total_fat,
+        goal = 'maintenance'
+      } = req.body;
+      
+      if (!coach_id || !client_id) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'coach_id and client_id are required' 
+        });
+      }
+
+      const plan = await DietPlan.create({
+        meals,
+        notes,
+        coach_id,
+        client_id,
+        total_calories,
+        total_protein,
+        total_carbs,
+        total_fat,
+        goal
+      });
+
+      res.status(201).json({ success: true, data: plan });
+    } catch (error) {
+      console.error('Admin create diet plan error:', error);
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
+  async adminUpdate(req, res) {
+    try {
+      const { planId } = req.params;
+      const { meals, notes, total_calories, total_protein, total_carbs, total_fat, goal } = req.body;
+      
+      const plan = await DietPlan.findByPk(planId, {
+        include: [
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          },
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          }
+        ]
+      });
+      
+      if (!plan) {
+        return res.status(404).json({ success: false, message: 'Diet plan not found.' });
+      }
+
+      await plan.update({
+        meals: meals ?? plan.meals,
+        notes: notes ?? plan.notes,
+        total_calories: total_calories ?? plan.total_calories,
+        total_protein: total_protein ?? plan.total_protein,
+        total_carbs: total_carbs ?? plan.total_carbs,
+        total_fat: total_fat ?? plan.total_fat,
+        goal: goal ?? plan.goal
+      });
+
+      res.json({ success: true, data: plan });
+    } catch (error) {
+      console.error('Admin update diet plan error:', error);
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
+  async adminDelete(req, res) {
+    try {
+      const { planId } = req.params;
+      const plan = await DietPlan.findByPk(planId);
+      
+      if (!plan) {
+        return res.status(404).json({ success: false, message: 'Diet plan not found.' });
+      }
+
+      await plan.destroy();
+      res.json({ success: true, message: 'Diet plan deleted successfully.' });
+    } catch (error) {
+      console.error('Admin delete diet plan error:', error);
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
   // Coach assigns a diet plan to a client
   async assignPlan(req, res) {
     try {

@@ -54,7 +54,13 @@ const Course = sequelize.define('Course', {
     type: DataTypes.STRING,
     allowNull: true,
     validate: {
-      isUrl: true
+      isUrlOrEmpty(value) {
+        if (value && value.trim() !== '') {
+          if (!/^https?:\/\/.+/.test(value)) {
+            throw new Error('Banner URL must be a valid URL');
+          }
+        }
+      }
     }
   },
   category: {

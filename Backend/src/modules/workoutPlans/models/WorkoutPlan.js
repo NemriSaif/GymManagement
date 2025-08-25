@@ -37,6 +37,30 @@ const WorkoutPlan = sequelize.define('WorkoutPlan', {
     validate: {
       notEmpty: true
     }
+  },
+  exercises: {
+    type: DataTypes.JSON,
+    allowNull: true,
+    defaultValue: []
+  },
+  days_per_week: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    defaultValue: 3
+  },
+  duration_weeks: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  level: {
+    type: DataTypes.ENUM('beginner', 'intermediate', 'advanced'),
+    allowNull: true,
+    defaultValue: 'beginner'
+  },
+  category: {
+    type: DataTypes.ENUM('strength', 'cardio', 'flexibility', 'full_body', 'upper_body', 'lower_body'),
+    allowNull: true,
+    defaultValue: 'strength'
   }
 }, {
   tableName: 'workout_plans',

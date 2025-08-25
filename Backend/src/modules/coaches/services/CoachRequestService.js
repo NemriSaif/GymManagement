@@ -41,5 +41,68 @@ module.exports = {
   async checkRequestStatus(clientId, coachId) {
     const request = await CoachRequest.findOne({ where: { client_id: clientId, coach_id: coachId } });
     return request ? request.status : 'none';
+  },
+
+  // Admin views all coach requests for monitoring
+  async adminListAll({ page, limit, search, status }) {
+    const offset = (page - 1) * limit;
+    let whereClause = {};
+    
+    if (status && status !== '') {
+      whereClause.status = status;
+    }
+
+    // Build include array with potential search conditions
+    const include = [
+      { 
+        association: 'client',
+        attributes: ['id', 'name', 'email']
+      },
+      { 
+        association: 'coach',
+        attributes: ['id', 'name', 'email']
+      }
+    ];
+
+    // If search is provided, we need to handle it differently since we're searching across associations
+    let requests;
+    if (search && search.trim() !== '') {
+      const searchTerm = `%${search.toLowerCase()}%`;
+      requests = await CoachRequest.findAndCountAll({
+        where: {
+          ...whereClause,
+          [Op.or]: [
+            { '$client.name$': { [Op.like]: searchTerm } },
+            { '$client.email$': { [Op.like]: searchTerm } },
+            { '$coach.name$': { [Op.like]: searchTerm } },
+            { '$coach.email$': { [Op.like]: searchTerm } }
+          ]
+        },
+        include,
+        limit,
+        offset,
+        order: [['created_at', 'DESC']],
+        distinct: true
+      });
+    } else {
+      requests = await CoachRequest.findAndCountAll({
+        where: whereClause,
+        include,
+        limit,
+        offset,
+        order: [['created_at', 'DESC']],
+        distinct: true
+      });
+    }
+
+    return {
+      data: requests.rows,
+      pagination: {
+        currentPage: page,
+        totalPages: Math.ceil(requests.count / limit),
+        totalItems: requests.count,
+        itemsPerPage: limit
+      }
+    };
   }
 }; 

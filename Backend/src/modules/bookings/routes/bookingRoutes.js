@@ -31,6 +31,28 @@ router.post(
   BookingController.cancelBooking
 );
 
+// Book a course instance (recurring course)
+router.post(
+  '/instance/:course_instance_id',
+  param('course_instance_id').isUUID().withMessage('Course instance ID must be a valid UUID'),
+  handleValidationErrors,
+  (req, res, next) => {
+    req.body.course_instance_id = req.params.course_instance_id;
+    BookingController.createInstanceBooking(req, res, next);
+  }
+);
+
+// Cancel a course instance booking
+router.post(
+  '/instance/:course_instance_id/cancel',
+  param('course_instance_id').isUUID().withMessage('Course instance ID must be a valid UUID'),
+  handleValidationErrors,
+  (req, res, next) => {
+    req.body.course_instance_id = req.params.course_instance_id;
+    BookingController.cancelInstanceBooking(req, res, next);
+  }
+);
+
 // List my bookings
 router.get(
   '/my',

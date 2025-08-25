@@ -56,6 +56,69 @@ class BookingController {
       next(error);
     }
   }
+
+  /**
+   * Create a booking for a course instance (Recurring course)
+   */
+  async createInstanceBooking(req, res, next) {
+    try {
+      const userId = req.user.id;
+      const { course_instance_id } = req.body;
+
+      const booking = await BookingService.createInstanceBooking(userId, course_instance_id);
+      
+      res.status(201).json({
+        success: true,
+        message: 'Course instance booked successfully',
+        data: booking
+      });
+    } catch (error) {
+      logger.error('Create instance booking error:', error);
+      
+      if (error.message.includes('not found') || 
+          error.message.includes('full') || 
+          error.message.includes('already booked') ||
+          error.message.includes('cancelled') ||
+          error.message.includes('completed') ||
+          error.message.includes('restricted')) {
+        return res.status(400).json({
+          success: false,
+          message: error.message
+        });
+      }
+      
+      next(error);
+    }
+  }
+
+  /**
+   * Cancel a booking for a course instance
+   */
+  async cancelInstanceBooking(req, res, next) {
+    try {
+      const userId = req.user.id;
+      const { course_instance_id } = req.body;
+
+      const booking = await BookingService.cancelInstanceBooking(userId, course_instance_id);
+      
+      res.json({
+        success: true,
+        message: 'Course instance booking cancelled successfully',
+        data: booking
+      });
+    } catch (error) {
+      logger.error('Cancel instance booking error:', error);
+      
+      if (error.message.includes('not found') || error.message.includes('cancelled')) {
+        return res.status(400).json({
+          success: false,
+          message: error.message
+        });
+      }
+      
+      next(error);
+    }
+  }
 }
 
 module.exports = new BookingController(); 

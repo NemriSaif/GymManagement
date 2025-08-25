@@ -9,8 +9,8 @@ class CoachInvitationService {
    * @param {string} invitationData.email - Coach's email
    * @param {string} invitationData.firstName - Coach's first name
    * @param {string} invitationData.lastName - Coach's last name
-   * @param {string} invitationData.phone - Coach's phone number
-   * @param {Array} invitationData.specialties - Coach's specialties
+   * @param {string} [invitationData.phone] - Coach's phone number (optional)
+   * @param {Array} [invitationData.specialties] - Coach's specialties (optional)
    * @param {number} adminId - ID of the admin creating the invitation
    * @returns {Promise<Object>} Created invitation token
    */
@@ -18,10 +18,15 @@ class CoachInvitationService {
     try {
       const { email, firstName, lastName, phone, specialties = [] } = invitationData;
       
+      // Debug logging to check incoming data
+      console.log('Debug - createCoachInvitation received data:', invitationData);
+      console.log('Debug - extracted firstName:', firstName);
+      console.log('Debug - extracted lastName:', lastName);
+      
       // Generate secure token
       const token = crypto.randomBytes(32).toString('hex');
       
-      // Create invitation token record
+      // Create invitation token record with required data for email template
       const invitation = await InvitationToken.create({
         token,
         email,
@@ -29,13 +34,15 @@ class CoachInvitationService {
         invitation_data: {
           firstName,
           lastName,
-          phone,
-          specialties,
+          phone: phone || null,
+          specialties: specialties || [],
           type: 'coach'
         },
         created_by: adminId,
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days
       });
+      
+      console.log('Debug - created invitation with data:', invitation.invitation_data);
 
       // Send invitation email
       await this.sendCoachInvitationEmail(invitation);
@@ -62,7 +69,22 @@ class CoachInvitationService {
   static async sendCoachInvitationEmail(invitation) {
     try {
       const { email, token, invitation_data } = invitation;
-      const { firstName, lastName, specialties } = invitation_data;
+      
+      // Debug logging to check what we're receiving
+      console.log('Debug - invitation object:', invitation);
+      console.log('Debug - invitation_data:', invitation_data);
+      
+      // Parse invitation_data if it's a string
+      let parsedData = invitation_data;
+      if (typeof invitation_data === 'string') {
+        parsedData = JSON.parse(invitation_data);
+      }
+      
+      const { firstName, lastName, specialties } = parsedData;
+      
+      // Debug logging for names
+      console.log('Debug - firstName:', firstName);
+      console.log('Debug - lastName:', lastName);
       
       const registrationUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/coach/register?token=${token}`;
       

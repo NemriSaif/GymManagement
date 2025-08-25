@@ -53,8 +53,16 @@ const createCourseValidation = [
 
   body('banner_url')
     .optional()
-    .isURL()
-    .withMessage('Banner URL must be a valid URL'),
+    .custom((value) => {
+      if (value && value.trim() !== '') {
+        // Only validate as URL if not empty
+        const urlRegex = /^https?:\/\/.+/;
+        if (!urlRegex.test(value)) {
+          throw new Error('Banner URL must be a valid URL');
+        }
+      }
+      return true;
+    }),
 
   body('dates')
     .optional()
@@ -112,8 +120,16 @@ const updateCourseValidation = [
 
   body('banner_url')
     .optional()
-    .isURL()
-    .withMessage('Banner URL must be a valid URL'),
+    .custom((value) => {
+      if (value && value.trim() !== '') {
+        // Only validate as URL if not empty
+        const urlRegex = /^https?:\/\/.+/;
+        if (!urlRegex.test(value)) {
+          throw new Error('Banner URL must be a valid URL');
+        }
+      }
+      return true;
+    }),
 
   body('dates')
     .optional()

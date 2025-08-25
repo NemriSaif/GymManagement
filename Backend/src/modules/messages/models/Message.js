@@ -48,7 +48,17 @@ const Message = sequelize.define('Message', {
     type: DataTypes.STRING,
     allowNull: true,
     validate: {
-      isUrl: true
+      // Accept absolute URLs (including localhost) or server-served paths starting with /uploads/
+      isValidUrlOrPath(value) {
+        if (value == null) return; // allow null
+        if (typeof value !== 'string' || value.trim() === '') return; // let notEmpty/content rules handle others
+        const v = value.trim();
+        const isAbsoluteHttp = /^https?:\/\//i.test(v);
+        const isUploadsPath = v.startsWith('/uploads/');
+        if (!isAbsoluteHttp && !isUploadsPath) {
+          throw new Error('file_url must be an absolute URL or start with /uploads/');
+        }
+      }
     }
   },
   file_name: {

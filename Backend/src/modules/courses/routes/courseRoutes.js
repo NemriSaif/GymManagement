@@ -16,6 +16,9 @@ const router = express.Router();
 // Apply authentication to all routes
 router.use(authMiddleware);
 
+// Include recurring course routes
+router.use('/', require('./recurringCourseRoutes'));
+
 // ===== COURSE ROUTES =====
 
 /**

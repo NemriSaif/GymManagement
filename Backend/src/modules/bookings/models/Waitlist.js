@@ -41,7 +41,8 @@ const Waitlist = sequelize.define('Waitlist', {
 
 const User = require('../../users/models/User');
 const Course = require('../../courses/models/Course');
+
 Waitlist.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 Waitlist.belongsTo(Course, { foreignKey: 'course_id', as: 'course' });
 
-module.exports = Waitlist; 
+module.exports = Waitlist;

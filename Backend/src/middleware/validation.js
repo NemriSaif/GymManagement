@@ -10,6 +10,14 @@ const handleValidationErrors = (req, res, next) => {
   const errors = validationResult(req);
   
   if (!errors.isEmpty()) {
+    // Log validation errors for debugging
+    console.error('🚨 Validation Errors:', {
+      url: req.originalUrl,
+      method: req.method,
+      body: req.body,
+      errors: errors.array()
+    });
+    
     return res.status(400).json({
       success: false,
       message: 'Validation errors',
