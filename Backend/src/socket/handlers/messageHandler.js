@@ -268,7 +268,7 @@ class MessageHandler {
 
       // Update conversation unread count
       const conversation = await Conversation.findOne({
-        where: { conversation_id: message.conversation_id }
+        where: { id: message.conversation_id }
       });
 
       if (conversation) {

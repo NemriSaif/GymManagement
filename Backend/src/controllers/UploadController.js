@@ -1,9 +1,9 @@
-const CloudStorageService = require('../services/CloudStorageService');
+const LocalStorageService = require('../services/LocalStorageService');
 const logger = require('../config/logger');
 
 class UploadController {
   /**
-   * Upload image to Cloudinary
+   * Upload image to local storage
    * Useful for profile pictures, course images, etc.
    */
   async uploadImage(req, res) {
@@ -15,16 +15,26 @@ class UploadController {
         });
       }
 
-      // The file is already uploaded to Cloudinary by multer-storage-cloudinary
+      // Get file info from local storage
+      const folder = req.uploadFolder || 'general';
+      const fileInfo = LocalStorageService.getFileInfo(req.file.filename, folder);
+
+      if (!fileInfo) {
+        return res.status(500).json({
+          success: false,
+          message: 'Failed to get file information'
+        });
+      }
+
       const uploadedFile = {
-        url: req.file.path, // Cloudinary URL
-        publicId: req.file.filename, // Cloudinary public ID for deletion
+        url: fileInfo.url, // Local URL path
+        filename: req.file.filename, // Local filename
         originalName: req.file.originalname,
         size: req.file.size,
-        format: req.file.format
+        format: req.file.mimetype.split('/')[1] || 'unknown'
       };
 
-      logger.info(`File uploaded to Cloudinary: ${uploadedFile.url}`);
+      logger.info(`File uploaded locally: ${uploadedFile.url}`);
 
       res.json({
         success: true,
@@ -86,15 +96,30 @@ class UploadController {
         });
       }
 
-      const uploadedFiles = req.files.map(file => ({
-        url: file.path,
-        publicId: file.filename,
-        originalName: file.originalname,
-        size: file.size,
-        format: file.format
-      }));
+      const folder = req.uploadFolder || 'general';
+      const uploadedFiles = [];
 
-      logger.info(`${uploadedFiles.length} files uploaded to Cloudinary`);
+      for (const file of req.files) {
+        const fileInfo = LocalStorageService.getFileInfo(file.filename, folder);
+        if (fileInfo) {
+          uploadedFiles.push({
+            url: fileInfo.url,
+            filename: file.filename,
+            originalName: file.originalname,
+            size: file.size,
+            format: file.mimetype.split('/')[1] || 'unknown'
+          });
+        }
+      }
+
+      if (uploadedFiles.length === 0) {
+        return res.status(500).json({
+          success: false,
+          message: 'Failed to get file information for uploaded files'
+        });
+      }
+
+      logger.info(`${uploadedFiles.length} files uploaded locally`);
 
       res.json({
         success: true,

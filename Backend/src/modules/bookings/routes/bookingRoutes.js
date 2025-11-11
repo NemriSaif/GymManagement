@@ -2,14 +2,13 @@ const express = require('express');
 const BookingController = require('../controllers/BookingController');
 const WaitlistController = require('../controllers/WaitlistController');
 const authMiddleware = require('../../auth/middleware/authMiddleware');
-const { clientOnly } = require('../../auth/middleware/roleMiddleware');
 const { body, param } = require('express-validator');
 const { handleValidationErrors } = require('../../../middleware/validation');
 
 const router = express.Router();
 
-// All booking routes require authentication and client role
-router.use(authMiddleware, clientOnly);
+// All booking routes require authentication (no role restriction - any logged-in user can book)
+router.use(authMiddleware);
 
 // Create a booking
 router.post(

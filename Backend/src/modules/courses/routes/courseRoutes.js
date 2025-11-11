@@ -1,5 +1,6 @@
 const express = require('express');
 const CourseController = require('../controllers/CourseController');
+const CourseParticipantsController = require('../controllers/CourseParticipantsController');
 const {
   createCourseValidation,
   updateCourseValidation,
@@ -7,6 +8,7 @@ const {
   coachIdValidation,
   courseQueryValidation
 } = require('../validators/courseValidator');
+const { param } = require('express-validator');
 const authMiddleware = require('../../auth/middleware/authMiddleware');
 const { adminOnly, anyRole } = require('../../auth/middleware/roleMiddleware');
 const { handleValidationErrors } = require('../../../middleware/validation');
@@ -80,6 +82,20 @@ router.get(
   courseQueryValidation,
   handleValidationErrors,
   CourseController.getCoursesByCoach
+);
+
+/**
+ * GET /api/courses/:courseId/participants
+ * Get course participants and waitlist
+ * Accessible by course coach and admins
+ * IMPORTANT: This must come BEFORE /:id route to avoid parameter collision
+ */
+router.get(
+  '/:courseId/participants',
+  anyRole,
+  param('courseId').isUUID().withMessage('Course ID must be a valid UUID'),
+  handleValidationErrors,
+  CourseParticipantsController.getCourseParticipants
 );
 
 /**

@@ -21,8 +21,12 @@ module.exports = {
   // Coach views all pending requests
   async getPendingRequests(coachId) {
     return CoachRequest.findAll({
-      where: { coach_id: coachId, status: 'pending' },
-      include: [{ association: 'client' }]
+      where: { coach_id: coachId },
+      include: [{ 
+        association: 'client',
+        attributes: ['id', 'name', 'email', 'avatar']
+      }],
+      order: [['created_at', 'DESC']]
     });
   },
 
@@ -37,10 +41,21 @@ module.exports = {
     return request;
   },
 
+  // Client views all their requests
+  async getClientRequests(clientId) {
+    return CoachRequest.findAll({
+      where: { client_id: clientId },
+      include: [{ association: 'coach' }],
+      order: [['created_at', 'DESC']]
+    });
+  },
+
   // Client checks the status of their request to a specific coach
   async checkRequestStatus(clientId, coachId) {
-    const request = await CoachRequest.findOne({ where: { client_id: clientId, coach_id: coachId } });
-    return request ? request.status : 'none';
+    const request = await CoachRequest.findOne({
+      where: { client_id: clientId, coach_id: coachId }
+    });
+    return request ? request.status : null;
   },
 
   // Admin views all coach requests for monitoring

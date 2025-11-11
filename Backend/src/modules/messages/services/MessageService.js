@@ -24,12 +24,12 @@ class MessageService {
           {
             model: User,
             as: 'user1',
-            attributes: ['id', 'name', 'role']
+            attributes: ['id', 'name', 'role', 'avatar']
           },
           {
             model: User,
             as: 'user2',
-            attributes: ['id', 'name', 'role']
+            attributes: ['id', 'name', 'role', 'avatar']
           },
           {
             model: Message,
@@ -52,7 +52,8 @@ class MessageService {
           otherUser: {
             id: otherUser.id,
             name: otherUser.name,
-            role: otherUser.role
+            role: otherUser.role,
+            avatar: otherUser.avatar
           },
           lastMessage: conv.lastMessage,
           unreadCount,
@@ -108,7 +109,7 @@ class MessageService {
           {
             model: User,
             as: 'sender',
-            attributes: ['id', 'name', 'role']
+            attributes: ['id', 'name', 'role', 'avatar']
           }
         ],
         order: [['sent_at', 'DESC']],
@@ -220,7 +221,7 @@ class MessageService {
 
       // Update conversation unread count
       const conversation = await Conversation.findOne({
-        where: { conversation_id: message.conversation_id }
+        where: { id: message.conversation_id }
       });
 
       if (conversation) {

@@ -35,10 +35,10 @@ async function connectDatabase() {
     await sequelize.authenticate();
     console.log('✅ Database connection established successfully');
     
-    // Sync models in development
+    // Sync models in development - DISABLED due to schema issues
     if (process.env.NODE_ENV === 'development') {
-      await sequelize.sync({ alter: true });
-      console.log('✅ Database models synchronized');
+      console.log('⚠️  Database sync completely disabled to prevent schema errors');
+      console.log('💡 To fix schema issues, run migrations manually after resolving conflicts');
     }
     
     return sequelize;

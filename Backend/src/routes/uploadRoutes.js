@@ -1,6 +1,6 @@
 const express = require('express');
 const UploadController = require('../controllers/UploadController');
-const CloudStorageService = require('../services/CloudStorageService');
+const LocalStorageService = require('../services/LocalStorageService');
 const authMiddleware = require('../modules/auth/middleware/authMiddleware');
 const { anyRole } = require('../modules/auth/middleware/roleMiddleware');
 
@@ -10,22 +10,22 @@ const router = express.Router();
 router.use(authMiddleware);
 
 /**
- * Upload single image to Cloudinary
+ * Upload single image to local storage
  * POST /api/upload/image
  */
-router.post('/image', 
+router.post('/image',
   anyRole,
-  CloudStorageService.getCloudinaryUpload('profile-images', ['image/jpeg', 'image/png', 'image/gif', 'image/webp']).single('image'),
+  LocalStorageService.getLocalUpload('profile-images', ['image/jpeg', 'image/png', 'image/gif', 'image/webp']).single('image'),
   UploadController.uploadImage
 );
 
 /**
- * Upload multiple images to Cloudinary
+ * Upload multiple images to local storage
  * POST /api/upload/images
  */
-router.post('/images', 
+router.post('/images',
   anyRole,
-  CloudStorageService.getCloudinaryUpload('gallery', ['image/jpeg', 'image/png', 'image/gif', 'image/webp']).array('images', 5),
+  LocalStorageService.getLocalUpload('gallery', ['image/jpeg', 'image/png', 'image/gif', 'image/webp']).array('images', 5),
   UploadController.uploadMultipleImages
 );
 
@@ -33,19 +33,19 @@ router.post('/images',
  * Upload course image
  * POST /api/upload/course-image
  */
-router.post('/course-image', 
+router.post('/course-image',
   anyRole,
-  CloudStorageService.getCloudinaryUpload('courses', ['image/jpeg', 'image/png', 'image/gif', 'image/webp']).single('courseImage'),
+  LocalStorageService.getLocalUpload('courses', ['image/jpeg', 'image/png', 'image/gif', 'image/webp']).single('courseImage'),
   UploadController.uploadImage
 );
 
 /**
- * Upload documents/PDFs to Cloudinary
+ * Upload documents/PDFs to local storage
  * POST /api/upload/document
  */
-router.post('/document', 
+router.post('/document',
   anyRole,
-  CloudStorageService.getCloudinaryUpload('documents', ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']).single('document'),
+  LocalStorageService.getLocalUpload('documents', ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']).single('document'),
   UploadController.uploadImage
 );
 

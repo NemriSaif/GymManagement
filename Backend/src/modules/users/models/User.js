@@ -45,6 +45,75 @@ const User = sequelize.define('User', {
     type: DataTypes.BOOLEAN,
     allowNull: false,
     defaultValue: false
+  },
+  phone: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    validate: {
+      is: /^\+?[\d\s-()]+$/
+    }
+  },
+  age: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    validate: {
+      min: 13,
+      max: 120
+    }
+  },
+  weight: {
+    type: DataTypes.DECIMAL(5, 2),
+    allowNull: true,
+    validate: {
+      min: 0,
+      max: 1000
+    }
+  },
+  height: {
+    type: DataTypes.DECIMAL(5, 2),
+    allowNull: true,
+    validate: {
+      min: 0,
+      max: 300
+    }
+  },
+  fitness_goal: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  activity_level: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  medical_conditions: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  emergency_contact: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  emergency_phone: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    validate: {
+      is: /^\+?[\d\s-()]+$/
+    }
+  },
+  avatar: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    validate: {
+      isUrl: true
+    }
+  },
+  resetCode: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  resetCodeExpires: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   tableName: 'users',

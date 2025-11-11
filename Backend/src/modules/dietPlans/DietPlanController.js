@@ -204,12 +204,154 @@ module.exports = {
       res.status(400).json({ success: false, message: error.message });
     }
   },
+  // Coach lists their own diet plans
+  async listMyPlans(req, res) {
+    try {
+      const coachId = req.user.id;
+      const plans = await DietPlan.findAll({ 
+        where: { coach_id: coachId },
+        include: [
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          }
+        ],
+        order: [['created_at', 'DESC']]
+      });
+      res.json({ success: true, data: plans });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
+  // Coach creates a diet plan
+  async createPlan(req, res) {
+    try {
+      const coachId = req.user.id;
+      const { 
+        client_id, 
+        meals, 
+        notes,
+        total_calories,
+        total_protein,
+        total_carbs,
+        total_fat
+      } = req.body;
+      
+      if (!meals || !client_id) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Meals and client_id are required' 
+        });
+      }
+
+      // Check for accepted coach request
+      const request = await CoachRequest.findOne({ 
+        where: { 
+          client_id: client_id, 
+          coach_id: coachId, 
+          status: 'accepted' 
+        } 
+      });
+      
+      if (!request) {
+        return res.status(403).json({ 
+          success: false, 
+          message: 'You are not authorized to create a plan for this client.' 
+        });
+      }
+
+      const plan = await DietPlan.create({
+        coach_id: coachId,
+        client_id,
+        meals: typeof meals === 'string' ? meals : JSON.stringify(meals),
+        notes,
+        total_calories,
+        total_protein,
+        total_carbs,
+        total_fat
+      });
+
+      // Fetch the created plan with relations
+      const createdPlan = await DietPlan.findByPk(plan.id, {
+        include: [
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          },
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          }
+        ]
+      });
+
+      res.status(201).json({ success: true, data: createdPlan });
+    } catch (error) {
+      console.error('Create diet plan error:', error);
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
   // Client lists assigned diet plans
   async listAssigned(req, res) {
     try {
       const clientId = req.user.id;
-      const plans = await DietPlan.findAll({ where: { client_id: clientId } });
+      const plans = await DietPlan.findAll({ 
+        where: { client_id: clientId },
+        include: [
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          }
+        ],
+        order: [['created_at', 'DESC']]
+      });
       res.json({ success: true, data: plans });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
+  // Get single diet plan details
+  async getPlanDetails(req, res) {
+    try {
+      const { planId } = req.params;
+      const userId = req.user.id;
+      const userRole = req.user.role;
+
+      let whereClause = { id: planId };
+      
+      // If user is a client, only allow viewing their own assigned plans
+      if (userRole === 'client') {
+        whereClause.client_id = userId;
+      }
+
+      const plan = await DietPlan.findOne({
+        where: whereClause,
+        include: [
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          },
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          }
+        ]
+      });
+
+      if (!plan) {
+        return res.status(404).json({ success: false, message: 'Diet plan not found' });
+      }
+
+      res.json({ success: true, data: plan });
     } catch (error) {
       res.status(400).json({ success: false, message: error.message });
     }

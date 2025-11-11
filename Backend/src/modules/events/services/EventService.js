@@ -47,7 +47,10 @@ class EventService {
   }
 
   async getAllEvents() {
-    return await Event.findAll({ order: [['date', 'ASC']] });
+    return await Event.findAll({ 
+      where: { published: true },
+      order: [['date', 'ASC']] 
+    });
   }
 
   async getEventById(id) {

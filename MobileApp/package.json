@@ -1,0 +1,50 @@
+{
+  "name": "gym-mobile-app",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "web": "EXPO_PUBLIC_PLATFORM=web expo start --web --clear",
+    "web:clear": "EXPO_PUBLIC_PLATFORM=web expo start --web --clear",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "type-check": "tsc --noEmit",
+    "lint": "eslint . --ext .ts,.tsx --fix"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.1.2",
+    "expo": "^53.0.22",
+    "expo-asset": "^11.1.7",
+    "expo-checkbox": "~4.1.4",
+    "expo-constants": "^17.1.7",
+    "expo-document-picker": "^13.1.6",
+    "expo-font": "^13.3.2",
+    "expo-image-picker": "^16.1.4",
+    "expo-linear-gradient": "^14.1.5",
+    "expo-linking": "^7.1.7",
+    "expo-router": "^5.1.4",
+    "expo-sharing": "^14.0.7",
+    "expo-splash-screen": "^0.30.10",
+    "expo-status-bar": "^2.2.3",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "react-native": "0.79.5",
+    "react-native-modern-datepicker": "^1.0.0-beta.91",
+    "react-native-safe-area-context": "5.4.0",
+    "react-native-screens": "~4.11.1",
+    "react-native-virtualized-view": "^1.0.0",
+    "react-native-web": "~0.20.0",
+    "socket.io-client": "^4.8.1",
+    "validate.js": "^0.13.1"
+  },
+  "private": true,
+  "devDependencies": {
+    "@types/react": "~19.0.10",
+    "@types/socket.io-client": "^1.4.36",
+    "@types/validate.js": "^0.0.3",
+    "@typescript-eslint/eslint-plugin": "^8.46.1",
+    "@typescript-eslint/parser": "^8.46.1",
+    "eslint": "^9.38.0",
+    "typescript": "~5.8.3"
+  }
+}

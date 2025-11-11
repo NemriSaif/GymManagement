@@ -1,0 +1,82 @@
+  participantsCard: {
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  participantsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  participantsHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  participantsTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  countBadge: {
+    minWidth: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+  },
+  countText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  participantsLoading: {
+    paddingVertical: 20,
+    alignItems: 'center',
+  },
+  participantsList: {
+    gap: 0,
+  },
+  participantItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  participantAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  participantAvatarText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  participantInfo: {
+    flex: 1,
+  },
+  participantName: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  participantEmail: {
+    fontSize: 13,
+  },
+  emptyParticipants: {
+    paddingVertical: 32,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyParticipantsText: {
+    fontSize: 14,
+  },

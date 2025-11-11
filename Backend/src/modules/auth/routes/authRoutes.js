@@ -7,6 +7,9 @@ const router = express.Router();
 
 // Public routes
 router.post('/login', validateLogin, AuthController.login);
+router.post('/forgot-password', AuthController.forgotPassword);
+router.post('/verify-reset-code', AuthController.verifyResetCode);
+router.post('/reset-password', AuthController.resetPassword);
 
 // Registration from invitations
 router.post('/register/client/:token', AuthController.registerFromInvitation);
@@ -25,6 +28,9 @@ router.get('/health', (req, res) => {
     message: 'Auth module is ready',
     routes: [
       'POST /login',
+      'POST /forgot-password',
+      'POST /verify-reset-code',
+      'POST /reset-password',
       'POST /register/client/:token',
       'POST /register/coach/:token',
       'GET /profile',

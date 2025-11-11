@@ -137,6 +137,11 @@ function defineAssociations() {
     as: 'receiver'
   });
 
+  Message.belongsTo(Conversation, {
+    foreignKey: 'conversation_id',
+    as: 'conversation'
+  });
+
   User.hasMany(Message, {
     foreignKey: 'sender_id',
     as: 'sentMessages'
@@ -145,6 +150,11 @@ function defineAssociations() {
   User.hasMany(Message, {
     foreignKey: 'receiver_id',
     as: 'receivedMessages'
+  });
+
+  Conversation.hasMany(Message, {
+    foreignKey: 'conversation_id',
+    as: 'messages'
   });
 
   // Conversation relationships

@@ -1,4 +1,5 @@
 const CoachRequestService = require('../services/CoachRequestService');
+const UserService = require('../../users/services/UserService');
 
 module.exports = {
   // Client sends a hiring request to a coach
@@ -13,7 +14,7 @@ module.exports = {
     }
   },
 
-  // Coach views all pending requests
+  // Coach views all requests (pending, accepted, rejected)
   async getPendingRequests(req, res) {
     try {
       const coachId = req.user.id;
@@ -49,6 +50,17 @@ module.exports = {
     }
   },
 
+  // Client views all their requests
+  async getClientRequests(req, res) {
+    try {
+      const clientId = req.user.id;
+      const requests = await CoachRequestService.getClientRequests(clientId);
+      res.json({ success: true, data: requests });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
   // Admin views all coach requests for monitoring
   async adminListAll(req, res) {
     try {
@@ -63,5 +75,28 @@ module.exports = {
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });
     }
+  },
+
+  // List all coaches for clients to browse
+  async listCoaches(req, res) {
+    try {
+      const clientId = req.user.id;
+      
+      // Get all coaches
+      const allCoaches = await UserService.getUsersByRole('coach');
+      
+      // Get all client's coach requests (pending, accepted, rejected)
+      const allRequests = await CoachRequestService.getClientRequests(clientId);
+      const requestedCoachIds = allRequests.map(request => request.coach_id);
+      
+      // Filter out coaches with any existing request
+      const availableCoaches = allCoaches.filter(
+        coach => !requestedCoachIds.includes(coach.id)
+      );
+      
+      res.json({ success: true, data: availableCoaches });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
   }
-}; 
+};

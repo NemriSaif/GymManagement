@@ -168,15 +168,45 @@ class BookingService {
         user_id: userId,
         status: { [Sequelize.Op.not]: BOOKING_STATUS.CANCELLED }
       },
-      include: [{ model: Course, as: 'bookingCourse' }],
+      include: [{
+        model: Course,
+        as: 'bookingCourse',
+        include: [{
+          model: User,
+          as: 'coach',
+          attributes: ['id', 'name', 'email']
+        }]
+      }],
       order: [['booking_date', 'DESC']]
     });
-    // Format output to hide sensitive fields if needed
+
+    // Format output to include course and coach information
     return bookings.map(b => ({
       id: b.id,
-      course: b.course,
+      course_id: b.course_id,
+      course: {
+        id: b.bookingCourse?.id,
+        title: b.bookingCourse?.title,
+        description: b.bookingCourse?.description,
+        coach_id: b.bookingCourse?.coach_id,
+        category: b.bookingCourse?.category,
+        start_date: b.bookingCourse?.start_time, // Use start_time for start_date
+        end_date: b.bookingCourse?.end_time,     // Use end_time for end_date
+        start_time: b.bookingCourse?.start_time,
+        end_time: b.bookingCourse?.end_time,
+        capacity: b.bookingCourse?.capacity,
+        gender: b.bookingCourse?.gender,
+        banner_url: b.bookingCourse?.banner_url,
+        coach: b.bookingCourse?.coach ? {
+          id: b.bookingCourse.coach.id,
+          name: b.bookingCourse.coach.name,
+          email: b.bookingCourse.coach.email
+        } : null
+      },
       booking_date: b.booking_date,
-      status: b.status
+      status: b.status,
+      created_at: b.created_at,
+      updated_at: b.updated_at
     }));
   }
 

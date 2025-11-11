@@ -209,12 +209,156 @@ module.exports = {
       res.status(400).json({ success: false, message: error.message });
     }
   },
+  // Coach lists their own workout plans
+  async listMyPlans(req, res) {
+    try {
+      const coachId = req.user.id;
+      const plans = await WorkoutPlan.findAll({ 
+        where: { coach_id: coachId },
+        include: [
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          }
+        ],
+        order: [['created_at', 'DESC']]
+      });
+      res.json({ success: true, data: plans });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
+  // Coach creates a workout plan
+  async createPlan(req, res) {
+    try {
+      const coachId = req.user.id;
+      const { 
+        title, 
+        description, 
+        client_id, 
+        exercises = [], 
+        duration_weeks,
+        days_per_week,
+        level = 'beginner',
+        category = 'strength'
+      } = req.body;
+      
+      if (!title || !description || !client_id) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Title, description, and client_id are required' 
+        });
+      }
+
+      // Check for accepted coach request
+      const request = await CoachRequest.findOne({ 
+        where: { 
+          client_id: client_id, 
+          coach_id: coachId, 
+          status: 'accepted' 
+        } 
+      });
+      
+      if (!request) {
+        return res.status(403).json({ 
+          success: false, 
+          message: 'You are not authorized to create a plan for this client.' 
+        });
+      }
+
+      const plan = await WorkoutPlan.create({
+        title,
+        description,
+        coach_id: coachId,
+        client_id,
+        exercises: JSON.stringify(exercises),
+        duration_weeks,
+        days_per_week,
+        level,
+        category
+      });
+
+      // Fetch the created plan with relations
+      const createdPlan = await WorkoutPlan.findByPk(plan.id, {
+        include: [
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          },
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          }
+        ]
+      });
+
+      res.status(201).json({ success: true, data: createdPlan });
+    } catch (error) {
+      console.error('Create workout plan error:', error);
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
   // Client lists assigned workout plans
   async listAssigned(req, res) {
     try {
       const clientId = req.user.id;
-      const plans = await WorkoutPlan.findAll({ where: { client_id: clientId } });
+      const plans = await WorkoutPlan.findAll({ 
+        where: { client_id: clientId },
+        include: [
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          }
+        ],
+        order: [['created_at', 'DESC']]
+      });
       res.json({ success: true, data: plans });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
+  // Get single workout plan details
+  async getPlanDetails(req, res) {
+    try {
+      const { planId } = req.params;
+      const userId = req.user.id;
+      const userRole = req.user.role;
+
+      let whereClause = { id: planId };
+      
+      // If user is a client, only allow viewing their own assigned plans
+      if (userRole === 'client') {
+        whereClause.client_id = userId;
+      }
+
+      const plan = await WorkoutPlan.findOne({
+        where: whereClause,
+        include: [
+          {
+            model: User,
+            as: 'coach',
+            attributes: ['id', 'name', 'email']
+          },
+          {
+            model: User,
+            as: 'client',
+            attributes: ['id', 'name', 'email']
+          }
+        ]
+      });
+
+      if (!plan) {
+        return res.status(404).json({ success: false, message: 'Workout plan not found' });
+      }
+
+      res.json({ success: true, data: plan });
     } catch (error) {
       res.status(400).json({ success: false, message: error.message });
     }

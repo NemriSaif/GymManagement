@@ -57,8 +57,15 @@ class MessageController {
    */
   async sendMessage(req, res, next) {
     try {
+      console.log('📨 Send message request received');
+      console.log('Request body:', req.body);
+      console.log('Request file:', req.file);
+      console.log('Request headers:', req.headers);
+
       const senderId = req.user.id;
       const { receiverId, content, messageType = 'text' } = req.body;
+
+      console.log('Parsed data:', { senderId, receiverId, content, messageType });
 
       if (!receiverId || !content) {
         return res.status(400).json({
@@ -70,14 +77,53 @@ class MessageController {
       // Handle file upload if present
       let fileData = null;
       if (req.file) {
-        const host = req.get('host');
-        const protocol = req.protocol;
-        const absoluteUrl = `${protocol}://${host}/uploads/messages/${req.file.filename}`;
+        // Handle FormData file upload (existing logic)
+        const backendUrl = process.env.BACKEND_URL || `${req.protocol}://${req.get('host')}`;
+        const absoluteUrl = `${backendUrl}/uploads/messages/${req.file.filename}`;
         fileData = {
           url: absoluteUrl,
           name: req.file.originalname,
           size: req.file.size
         };
+      } else if (req.body.file && req.body.file.data) {
+        // Handle base64 file upload (new logic for React Native)
+        console.log('Processing base64 file upload...');
+        const { file } = req.body;
+        const base64Data = file.data;
+        const fileName = file.name;
+        const fileType = file.type;
+
+        // Decode base64 and save as file
+        const fs = require('fs');
+        const path = require('path');
+        const buffer = Buffer.from(base64Data, 'base64');
+
+        // Generate unique filename
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        const extension = path.extname(fileName) || '.jpg';
+        const filename = `base64-${uniqueSuffix}${extension}`;
+
+        // Ensure uploads directory exists
+        const uploadsDir = path.join(__dirname, '../../../uploads/messages');
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+        }
+
+        // Save file
+        const filePath = path.join(uploadsDir, filename);
+        fs.writeFileSync(filePath, buffer);
+
+        // Generate URL
+        const backendUrl = process.env.BACKEND_URL || `${req.protocol}://${req.get('host')}`;
+        const absoluteUrl = `${backendUrl}/uploads/messages/${filename}`;
+
+        fileData = {
+          url: absoluteUrl,
+          name: fileName,
+          size: buffer.length
+        };
+
+        console.log('Base64 file saved:', { filename, size: buffer.length, url: absoluteUrl });
       }
 
       const message = await MessageService.sendMessage(

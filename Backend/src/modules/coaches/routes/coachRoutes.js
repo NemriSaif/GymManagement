@@ -203,6 +203,9 @@ router.delete('/invitations/:id',
 // Client sends a hiring request to a coach
 router.post('/hire/:coachId', authMiddleware, clientOnly, CoachRequestController.sendRequest);
 
+// List all coaches for clients to browse
+router.get('/all', authMiddleware, clientOnly, CoachRequestController.listCoaches);
+
 // Coach views all pending requests
 router.get('/requests', authMiddleware, coachOnly, CoachRequestController.getPendingRequests);
 
@@ -211,6 +214,9 @@ router.post('/requests/:requestId/respond', authMiddleware, coachOnly, CoachRequ
 
 // Client checks the status of their request to a specific coach
 router.get('/requests/status/:coachId', authMiddleware, clientOnly, CoachRequestController.checkRequestStatus);
+
+// Client views all their requests
+router.get('/requests/my', authMiddleware, clientOnly, CoachRequestController.getClientRequests);
 
 // Admin views all coach requests (for monitoring)
 router.get('/requests/admin/all', authMiddleware, adminOnly, CoachRequestController.adminListAll);

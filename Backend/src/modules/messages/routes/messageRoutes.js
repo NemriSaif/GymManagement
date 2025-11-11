@@ -2,50 +2,52 @@ const express = require('express');
 const MessageController = require('../controllers/MessageController');
 const authMiddleware = require('../../auth/middleware/authMiddleware');
 const { roleMiddleware } = require('../../auth/middleware/roleMiddleware');
-const { UPLOAD } = require('../../../config/constants');
-const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
+const LocalStorageService = require('../../../services/LocalStorageService');
 
 const router = express.Router();
 
-// Configure multer for file uploads
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    // Save into the server-level uploads directory that is statically served
-    const configuredPath = UPLOAD.UPLOAD_PATH; // can be absolute or relative
-    const baseUploads = path.isAbsolute(configuredPath)
-      ? configuredPath
-      : path.join(process.cwd(), configuredPath);
-    const dest = path.join(baseUploads, 'messages');
-    try {
-      if (!fs.existsSync(dest)) {
-        fs.mkdirSync(dest, { recursive: true });
-      }
-    } catch (e) {
-      return cb(e);
-    }
-    cb(null, dest);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
-  }
+// Test endpoint for file uploads (with multer processing) - BEFORE auth middleware
+router.post('/test-upload', 
+  LocalStorageService.getLocalUpload('messages', ['image/jpeg', 'image/png', 'image/gif', 'image/webp']).single('file'),
+  (req, res) => {
+  console.log('TEST UPLOAD ENDPOINT HIT!');
+  console.log('Headers:', req.headers);
+  console.log('Body:', req.body);
+  console.log('Files:', req.files);
+  console.log('File:', req.file);
+
+  res.json({
+    success: true,
+    message: 'Test upload endpoint reached',
+    headers: req.headers,
+    hasBody: !!req.body,
+    hasFile: !!req.file,
+    bodyKeys: req.body ? Object.keys(req.body) : [],
+    fileInfo: req.file ? {
+      filename: req.file.filename,
+      originalname: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size
+    } : null
+  });
 });
 
-const upload = multer({
-  storage: storage,
-  limits: {
-    fileSize: UPLOAD.MAX_FILE_SIZE
-  },
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'];
-    if (allowedTypes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Invalid file type. Only JPEG, PNG, GIF, and PDF files are allowed.'));
-    }
-  }
+// Simple test endpoint without multer - just to test basic connectivity
+router.post('/ping', (req, res) => {
+  console.log('PING ENDPOINT HIT!');
+  console.log('Headers:', req.headers);
+  console.log('Method:', req.method);
+  console.log('URL:', req.url);
+  console.log('Body:', req.body);
+  
+  res.json({
+    success: true,
+    message: 'Ping successful',
+    timestamp: new Date().toISOString(),
+    headers: req.headers,
+    method: req.method,
+    url: req.url
+  });
 });
 
 // All routes require authentication
@@ -58,7 +60,10 @@ router.get('/conversations', MessageController.getConversations);
 router.get('/conversation/:otherUserId', MessageController.getMessages);
 
 // Send message (with optional file upload)
-router.post('/send', upload.single('file'), MessageController.sendMessage);
+router.post('/send', 
+  LocalStorageService.getLocalUpload('messages', ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']).single('file'), 
+  MessageController.sendMessage
+);
 
 // Mark message as read
 router.patch('/:messageId/read', MessageController.markAsRead);

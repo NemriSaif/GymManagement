@@ -1,0 +1,12 @@
+﻿=== FICHIERS GÉNÉRÉS POUR L'ANALYSE STATIQUE ===
+INDEX_ANALYSE_STATIQUE.txt
+PRESENTATION_ANALYSE_STATIQUE.md
+RAPPORT_ANALYSE_STATIQUE.md
+RAPPORT_ANALYSE_STATIQUE_COMPLET.md
+README_ANALYSE_STATIQUE.md
+RESULTATS_ANALYSE_STATIQUE.md
+eslint-backend-full-results.txt
+eslint-backend-report.html
+eslint-backend-results.txt
+eslint-backoffice-report.html
+eslint-mobile-report.html

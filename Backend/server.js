@@ -42,6 +42,8 @@ const adminRoutes = require('./src/modules/admin/routes/adminRoutes');
 
 const app = express();
 
+console.log('🔧 Registering routes...');
+
 // Create HTTP server
 const server = http.createServer(app);
 
@@ -59,19 +61,34 @@ app.use(helmet({
 
 // CORS configuration
 const corsOptions = {
-  origin: process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : false,
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps, curl requests, etc.)
+    if (!origin) return callback(null, true);
+    
+    if (process.env.FRONTEND_URL) {
+      const allowedOrigins = process.env.FRONTEND_URL.split(',');
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+    }
+    
+    // In development, allow all origins
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`🔧 Development mode: Allowing origin: ${origin}`);
+      return callback(null, true);
+    }
+    
+    return callback(new Error('Not allowed by CORS'));
+  },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Origin', 'X-Requested-With', 'Content-Length', 'Accept-Encoding', 'Accept-Language'],
   optionsSuccessStatus: 200
 };
 
 if (!process.env.FRONTEND_URL) {
   console.warn('⚠️  WARNING: FRONTEND_URL not set - CORS will block all origins in production');
-  if (process.env.NODE_ENV === 'development') {
-    corsOptions.origin = ['http://localhost:3000', 'http://localhost:3001'];
-    console.log('🔧 Development mode: Allowing localhost origins');
-  }
+  // CORS is now handled by the function above
 }
 
 app.use(cors(corsOptions));
@@ -121,12 +138,15 @@ app.get('/health', (req, res) => {
 });
 
 // API Routes
+console.log('📋 Registering API routes...');
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/courses', courseRoutes);
+console.log('📨 Registering message routes...');
 app.use('/api/messages', messageRoutes);
+console.log('✅ Message routes registered');
 app.use('/api/coaches', coachRoutes);
 app.use('/api/email', emailTestRoutes);
 app.use('/api/upload', uploadRoutes);
@@ -135,6 +155,7 @@ app.use('/api/events', eventRoutes);
 app.use('/api/news', newsRoutes);
 app.use('/api/workout-plans', workoutPlanRoutes);
 app.use('/api/diet-plans', dietPlanRoutes);
+console.log('🎉 All routes registered successfully');
 
 // Schedule waitlist reservation job to run every minute
 cron.schedule('* * * * *', async () => {
@@ -193,7 +214,7 @@ async function startServer() {
     await connectDatabase();
     
     // Start listening
-    server.listen(PORT, () => {
+    server.listen(PORT, '0.0.0.0', () => {
       logger.info(`🚀 Server running on port ${PORT}`);
       logger.info(`🔗 Health check: http://localhost:${PORT}/health`);
       logger.info(`📚 API base URL: http://localhost:${PORT}/api`);

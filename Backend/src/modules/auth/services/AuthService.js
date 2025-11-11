@@ -5,6 +5,7 @@ const Client = require('../../clients/models/Client');
 const Coach = require('../../coaches/models/Coach');
 const ClientInvitationService = require('../../clients/services/ClientInvitationService');
 const CoachInvitationService = require('../../coaches/services/CoachInvitationService');
+const EmailService = require('../../../services/EmailService');
 const logger = require('../../../config/logger');
 
 class AuthService {
@@ -258,6 +259,135 @@ class AuthService {
         token: newToken,
         expires_in: JWT_EXPIRES_IN
       };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Send password reset code to user's email
+   * @param {string} email - User email
+   * @returns {Object} Success message
+   */
+  async sendPasswordResetCode(email) {
+    try {
+      // Find user by email
+      const user = await User.findOne({ where: { email } });
+      
+      if (!user) {
+        // Don't reveal if user exists for security
+        return { message: 'If an account with that email exists, you will receive a reset code.' };
+      }
+
+      // Generate 6-digit random code
+      const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
+      const resetCodeExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+      // Save reset code to user
+      await user.update({
+        resetCode,
+        resetCodeExpires
+      });
+
+      // Send email with reset code
+      const emailHtml = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">Password Reset Request</h2>
+          <p>You have requested to reset your password. Use the following code to verify your identity:</p>
+          <div style="background-color: #f8f9fa; padding: 20px; text-align: center; margin: 20px 0; border-radius: 8px;">
+            <h1 style="color: #007bff; font-size: 36px; margin: 0; letter-spacing: 5px;">${resetCode}</h1>
+          </div>
+          <p><strong>This code will expire in 10 minutes.</strong></p>
+          <p>If you didn't request this password reset, please ignore this email.</p>
+          <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+          <p style="color: #666; font-size: 12px;">This is an automated message, please do not reply.</p>
+        </div>
+      `;
+
+      await EmailService.sendEmail({
+        to: email,
+        subject: 'Password Reset Code - Gym Management',
+        html: emailHtml
+      });
+
+      logger.info(`Password reset code sent to: ${email}`);
+
+      return { message: 'Reset code sent successfully' };
+    } catch (error) {
+      logger.error('Send password reset code error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Verify password reset code
+   * @param {string} email - User email
+   * @param {string} code - Reset code
+   * @returns {Object} Verification result
+   */
+  async verifyResetCode(email, code) {
+    try {
+      const user = await User.findOne({ where: { email } });
+      
+      if (!user) {
+        throw new Error('Invalid email or code');
+      }
+
+      if (!user.resetCode || !user.resetCodeExpires) {
+        throw new Error('No reset code found. Please request a new one.');
+      }
+
+      if (user.resetCode !== code) {
+        throw new Error('Invalid reset code');
+      }
+
+      if (new Date() > user.resetCodeExpires) {
+        throw new Error('Reset code has expired. Please request a new one.');
+      }
+
+      return { message: 'Code verified successfully' };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Reset user password with verified code
+   * @param {string} email - User email
+   * @param {string} code - Reset code
+   * @param {string} newPassword - New password
+   * @returns {Object} Success message
+   */
+  async resetPassword(email, code, newPassword) {
+    try {
+      const user = await User.findOne({ where: { email } });
+      
+      if (!user) {
+        throw new Error('Invalid email or code');
+      }
+
+      if (!user.resetCode || !user.resetCodeExpires) {
+        throw new Error('No reset code found. Please request a new one.');
+      }
+
+      if (user.resetCode !== code) {
+        throw new Error('Invalid reset code');
+      }
+
+      if (new Date() > user.resetCodeExpires) {
+        throw new Error('Reset code has expired. Please request a new one.');
+      }
+
+      // Update password and clear reset code
+      await user.update({
+        password: newPassword, // Will be hashed by the model
+        resetCode: null,
+        resetCodeExpires: null
+      });
+
+      logger.info(`Password reset successfully for user: ${email}`);
+
+      return { message: 'Password reset successfully' };
     } catch (error) {
       throw error;
     }

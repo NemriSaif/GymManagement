@@ -49,7 +49,10 @@ class BookingController {
       const bookings = await BookingService.listBookingsForUser(userId);
       res.json({
         success: true,
-        data: bookings
+        message: 'Bookings retrieved successfully',
+        data: {
+          bookings: bookings
+        }
       });
     } catch (error) {
       logger.error('List bookings error:', error);

@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Gym Management",
+    "slug": "gym-management",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "sdkVersion": "53.0.0",
+    "splash": {
+      "backgroundColor": "#6842FF",
+      "resizeMode": "contain"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#6842FF"
+      },
+      "networkSecurityConfig": {
+        "domain": ["192.168.1.184", "localhost", "10.0.2.2"]
+      }
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "scheme": "gym-management",
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
