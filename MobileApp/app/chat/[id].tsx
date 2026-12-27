@@ -47,7 +47,7 @@ export default function ChatScreen() {
   const [uploadingFile, setUploadingFile] = useState(false);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
-  const [socketConnected, setSocketConnected] = useState(false);
+  const [socketConnected, setSocketConnected] = useState(socketService.isSocketConnected);
   const flatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
@@ -60,6 +60,10 @@ export default function ChatScreen() {
     const unsubscribeConnection = socketService.onConnection((connected) => {
       console.log('Socket connection status changed:', connected);
       setSocketConnected(connected);
+      // Fetch what was sent while the connection was down
+      if (connected) {
+        loadMessages();
+      }
     });
 
     // Listen for new messages
@@ -78,23 +82,6 @@ export default function ChatScreen() {
           if (existingIndex > -1) {
             console.log('Message already exists, skipping:', message.id);
             return prev;
-          }
-
-          // Check for optimistic message to replace (same content, same sender, within last 5 seconds)
-          const optimisticIndex = prev.findIndex(m =>
-            m.id.startsWith('temp_') &&
-            m.content === message.content &&
-            m.sender_id === message.sender_id &&
-            m.receiver_id === message.receiver_id &&
-            Math.abs(new Date(m.sent_at).getTime() - new Date(message.sent_at || message.created_at).getTime()) < 5000
-          );
-
-          if (optimisticIndex > -1) {
-            // Replace optimistic message with real message
-            const updatedMessages = [...prev];
-            updatedMessages[optimisticIndex] = message;
-            console.log('Replaced optimistic message with real message:', message.id);
-            return updatedMessages;
           }
 
           // Add new message
@@ -138,7 +125,6 @@ export default function ChatScreen() {
 
   const loadMessages = async () => {
     try {
-      setLoading(true);
       const response = await messageService.getMessages(userId);
 
       if (response.data) {
@@ -194,55 +180,7 @@ export default function ChatScreen() {
           fileType
         );
       } else {
-        // Regular text message - try socket first, fallback to REST
-        if (socketConnected) {
-          console.log('Sending message via socket');
-
-          // Create optimistic message for immediate UI update
-          const optimisticMessage = {
-            id: `temp_${Date.now()}`,
-            content: messageContent,
-            sender_id: user?.id || '',
-            receiver_id: userId,
-            message_type: 'text',
-            is_read: false,
-            sent_at: new Date().toISOString(),
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          };
-
-          // Add optimistic message to state immediately
-          setMessages(prev => {
-            const updatedMessages = [...prev, optimisticMessage];
-            return updatedMessages.sort((a, b) => {
-              const dateA = new Date(a.sent_at || a.created_at).getTime();
-              const dateB = new Date(b.sent_at || b.created_at).getTime();
-              return dateA - dateB;
-            });
-          });
-
-          // Auto scroll to bottom
-          setTimeout(() => {
-            flatListRef.current?.scrollToEnd({ animated: true });
-          }, 100);
-
-          const socketSuccess = socketService.sendMessage({
-            receiverId: userId,
-            content: messageContent,
-            messageType: 'text'
-          });
-
-          if (socketSuccess) {
-            console.log('Message sent via socket successfully');
-            return;
-          } else {
-            console.log('Socket send failed, removing optimistic message and falling back to REST API');
-            // Remove optimistic message if socket failed
-            setMessages(prev => prev.filter(m => m.id !== optimisticMessage.id));
-          }
-        }
-
-        // Fallback to REST API
+        // Text goes over REST so that a failed send is reported; the socket only receives
         response = await messageService.sendMessage(
           userId,
           messageContent

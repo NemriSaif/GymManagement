@@ -4,9 +4,10 @@ import { Platform } from 'react-native';
 
 // For web development, use localhost. For mobile (iOS/Android), use the IP address
 const isWeb = Platform.OS === 'web';
-export const API_BASE_URL = isWeb
-  ? 'http://localhost:3001/api'
-  : 'http://192.168.1.184:3001/api';
+export const SERVER_URL = isWeb
+  ? 'http://localhost:3001'
+  : 'http://192.168.1.184:3001';
+export const API_BASE_URL = `${SERVER_URL}/api`;
 const TOKEN_KEY = 'auth_token';
 
 console.log(`🔧 API Configuration - Platform: ${Platform.OS}, isWeb: ${isWeb}, API_BASE_URL: ${API_BASE_URL}`);

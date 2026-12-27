@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { authService } from '../services/auth';
+import socketService from '../services/socket';
 import { User } from '../types/auth';
 
 interface AuthContextType {
@@ -23,6 +24,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     checkAuthStatus();
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    socketService.connect();
+    return () => socketService.disconnect();
+  }, [user?.id]);
 
   const checkAuthStatus = async () => {
     try {

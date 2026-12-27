@@ -1,6 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import { API_BASE_URL } from './api';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SERVER_URL, TokenManager } from './api';
 
 interface User {
   id: string;
@@ -28,56 +27,25 @@ interface Message {
   receiver?: User;
 }
 
+const RECONNECT_BASE_DELAY_MS = 1000;
+const RECONNECT_MAX_DELAY_MS = 30000;
+// Random share taken off each wait, so that dropped clients do not return together
+const RECONNECT_JITTER_RATIO = 0.3;
+// A drop sooner than this after connecting counts as another failure in a row
+const STABLE_CONNECTION_MS = 10000;
+
 class SocketService {
   private socket: Socket | null = null;
-  private user: User | null = null;
   private isConnected = false;
-  private reconnectAttempts = 0;
-  private maxReconnectAttempts = 5;
+  private reconnectTimer?: ReturnType<typeof setTimeout>;
+  private failuresInARow = 0;
+  private connectedAt = 0;
 
   // Event listeners
   private messageListeners: ((message: Message) => void)[] = [];
   private typingListeners: ((data: { userId: string; userName: string; isTyping: boolean }) => void)[] = [];
   private connectionListeners: ((connected: boolean) => void)[] = [];
   private userOnlineListeners: ((data: { userId: string; userName: string }) => void)[] = [];
-
-  constructor() {
-    this.setupSocketConnection();
-  }
-
-  private async setupSocketConnection() {
-    try {
-      // Get auth token
-      const token = await AsyncStorage.getItem('authToken');
-      if (!token) {
-        console.log('No auth token found, skipping socket connection');
-        return;
-      }
-
-      // Get user data
-      const userData = await AsyncStorage.getItem('user');
-      if (userData) {
-        this.user = JSON.parse(userData);
-      }
-
-      // Create socket connection
-      console.log(`🔌 Socket.IO connecting to: ${API_BASE_URL}`);
-      this.socket = io(API_BASE_URL, {
-        auth: {
-          token: token
-        },
-        transports: ['websocket', 'polling'],
-        timeout: 20000,
-        forceNew: true,
-      });
-
-      this.setupSocketListeners();
-      this.connect();
-
-    } catch (error) {
-      console.error('Failed to setup socket connection:', error);
-    }
-  }
 
   private setupSocketListeners() {
     if (!this.socket) return;
@@ -86,7 +54,7 @@ class SocketService {
     this.socket.on('connect', () => {
       console.log('Socket connected:', this.socket?.id);
       this.isConnected = true;
-      this.reconnectAttempts = 0;
+      this.connectedAt = Date.now();
       this.notifyConnectionListeners(true);
     });
 
@@ -95,9 +63,12 @@ class SocketService {
       this.isConnected = false;
       this.notifyConnectionListeners(false);
 
-      // Auto reconnect if not manually disconnected
-      if (reason === 'io server disconnect' || reason === 'io client disconnect') {
-        this.attemptReconnect();
+      if (Date.now() - this.connectedAt >= STABLE_CONNECTION_MS) {
+        this.failuresInARow = 0;
+      }
+      // The library retries every other lost connection itself
+      if (reason === 'io server disconnect') {
+        this.reconnectWithBackoff();
       }
     });
 
@@ -105,23 +76,24 @@ class SocketService {
       console.error('Socket connection error:', error);
       this.isConnected = false;
       this.notifyConnectionListeners(false);
-      this.attemptReconnect();
+
+      // A refused handshake leaves the socket inactive, and the library does not retry it
+      if (!this.socket?.active) {
+        this.reconnectWithBackoff();
+      }
     });
 
     // Message events
-    this.socket.on('messageReceived', (message: Message) => {
-      console.log('New message received via socket:', message);
+    this.socket.on('newMessage', (message: Message) => {
       this.notifyMessageListeners(message);
     });
 
     // Typing events
     this.socket.on('typing', (data) => {
-      console.log('Typing event received:', data);
       this.notifyTypingListeners(data);
     });
 
     this.socket.on('stopTyping', (data) => {
-      console.log('Stop typing event received:', data);
       this.notifyTypingListeners({ ...data, isTyping: false });
     });
 
@@ -141,22 +113,11 @@ class SocketService {
     });
   }
 
-  private attemptReconnect() {
-    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      console.log('Max reconnect attempts reached');
-      return;
-    }
-
-    this.reconnectAttempts++;
-    const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000);
-
-    console.log(`Attempting to reconnect in ${delay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
-
-    setTimeout(() => {
-      if (!this.isConnected) {
-        this.connect();
-      }
-    }, delay);
+  private reconnectWithBackoff() {
+    const backoff = Math.min(RECONNECT_BASE_DELAY_MS * 2 ** this.failuresInARow, RECONNECT_MAX_DELAY_MS);
+    const jitter = Math.random() * RECONNECT_JITTER_RATIO * backoff;
+    this.failuresInARow += 1;
+    this.reconnectTimer = setTimeout(() => this.socket?.connect(), backoff - jitter);
   }
 
   private notifyMessageListeners(message: Message) {
@@ -201,36 +162,25 @@ class SocketService {
 
   // Public methods
   connect() {
-    if (this.socket && !this.isConnected) {
-      this.socket.connect();
-    }
+    this.disconnect();
+    console.log(`🔌 Socket.IO connecting to: ${SERVER_URL}`);
+    this.socket = io(SERVER_URL, {
+      // Runs on every connection attempt, so a reconnect sends the current token
+      auth: (sendCredentials) => {
+        TokenManager.getToken().then((token) => sendCredentials({ token }));
+      },
+      transports: ['websocket', 'polling'],
+      timeout: 20000,
+      forceNew: true,
+    });
+    this.setupSocketListeners();
   }
 
   disconnect() {
-    if (this.socket) {
-      this.socket.disconnect();
-      this.isConnected = false;
-      this.notifyConnectionListeners(false);
-    }
-  }
-
-  // Send message via socket
-  sendMessage(data: {
-    receiverId: string;
-    content: string;
-    messageType?: string;
-    fileUrl?: string;
-    fileName?: string;
-    fileSize?: number;
-  }) {
-    if (!this.socket || !this.isConnected) {
-      console.warn('Socket not connected, cannot send message');
-      return false;
-    }
-
-    console.log('Sending message via socket:', data);
-    this.socket.emit('sendMessage', data);
-    return true;
+    clearTimeout(this.reconnectTimer);
+    this.failuresInARow = 0;
+    this.socket?.disconnect();
+    this.socket = null;
   }
 
   // Typing indicators
@@ -297,10 +247,6 @@ class SocketService {
   // Getters
   get isSocketConnected() {
     return this.isConnected;
-  }
-
-  get currentUser() {
-    return this.user;
   }
 
   get socketId() {

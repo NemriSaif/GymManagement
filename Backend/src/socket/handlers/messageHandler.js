@@ -1,7 +1,7 @@
 const Message = require('../../modules/messages/models/Message');
 const Conversation = require('../../modules/messages/models/Conversation');
 const User = require('../../modules/users/models/User');
-const CoachRequest = require('../../modules/coaches/models/CoachRequest');
+const MessageService = require('../../modules/messages/services/MessageService');
 const logger = require('../../config/logger');
 const { Op } = require('sequelize');
 
@@ -41,24 +41,17 @@ class MessageHandler {
       activeUsers: this.activeUsers.size
     });
 
-    // Add catch-all event listener for debugging
-    socket.onAny((event, ...args) => {
-      console.log('SOCKET EVENT RECEIVED:', event, args);
-    });
     // Register sendMessage event
     socket.on('sendMessage', async (data) => {
-      console.log('DEBUG: sendMessage event received', data);
       await this.handleSendMessage(socket, data);
     });
 
     // Handle typing events
     socket.on('typing', (data) => {
-      console.log('DEBUG: typing event received', data);
       this.handleTyping(socket, data);
     });
 
     socket.on('stopTyping', (data) => {
-      console.log('DEBUG: stopTyping event received', data);
       this.handleStopTyping(socket, data);
     });
 
@@ -98,87 +91,30 @@ class MessageHandler {
     }
     try {
       const { receiverId, content, messageType = 'text', fileUrl = null, fileName = null, fileSize = null } = data;
-      const senderId = socket.user.id;
-      console.log('DEBUG: handleSendMessage called', { user: socket.user, data });
       // Validate input
       if (!receiverId || !content) {
         socket.emit('messageError', { error: 'Receiver ID and content are required', timestamp: new Date() });
         return;
       }
-      // Check if receiver exists
-      const receiver = await User.findByPk(receiverId);
-      if (!receiver) {
-        socket.emit('messageError', { error: 'Receiver not found', timestamp: new Date() });
-        return;
-      }
-      // Restrict messaging to accepted coach-client pairs unless sender is admin
-      if (socket.user.role !== 'admin') {
-        const senderRole = socket.user.role;
-        const receiverRole = receiver.role;
-        let allowed = true;
-        if (
-          (senderRole === 'client' && receiverRole === 'coach') ||
-          (senderRole === 'coach' && receiverRole === 'client')
-        ) {
-          let clientId, coachId;
-          if (senderRole === 'client') {
-            clientId = senderId;
-            coachId = receiverId;
-          } else {
-            clientId = receiverId;
-            coachId = senderId;
-          }
-          const request = await CoachRequest.findOne({
-            where: { client_id: clientId, coach_id: coachId, status: 'accepted' }
-          });
-          if (!request) {
-            allowed = false;
-          }
-        }
-        if (!allowed) {
-          socket.emit('messageError', {
-            error: 'You can only message this user after your coach request is accepted.',
-            timestamp: new Date()
-          });
-          return;
-        }
-      }
-      // Create or find conversation
-      const conversation = await Conversation.findOrCreateConversation(senderId, receiverId);
-      // Create message
-      const message = await Message.create({
-        sender_id: senderId,
-        receiver_id: receiverId,
-        content,
-        message_type: messageType,
-        file_url: fileUrl,
-        file_name: fileName,
-        file_size: fileSize,
-        conversation_id: conversation.id // Use UUID
-      });
-      // Update conversation
-      await conversation.update({
-        last_message_id: message.id,
-        last_message_at: message.sent_at,
-        ...(conversation.user1_id === receiverId
-          ? { unread_count_user1: conversation.unread_count_user1 + 1 }
-          : { unread_count_user2: conversation.unread_count_user2 + 1 })
-      });
-      // Get full message data with sender info
-      const fullMessage = await Message.findByPk(message.id, {
-        include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'role'] }]
-      });
+      const fileData = { url: fileUrl, name: fileName, size: fileSize };
+      const message = await MessageService.sendMessage(socket.user, receiverId, content, messageType, fileData);
       // Emit to sender
-      socket.emit('messageSent', { ...fullMessage.toJSON(), timestamp: new Date() });
+      socket.emit('messageSent', { ...message.toJSON(), timestamp: new Date() });
       // Emit to receiver if online
       const receiverSocket = this.activeUsers.get(receiverId);
       if (receiverSocket) {
-        this.io.to(receiverSocket.socketId).emit('messageReceived', { ...fullMessage.toJSON(), timestamp: new Date() });
+        this.io.to(receiverSocket.socketId).emit('messageReceived', { ...message.toJSON(), timestamp: new Date() });
       }
-      this.io.to(`user_${receiverId}`).emit('newMessage', { ...fullMessage.toJSON(), timestamp: new Date() });
-      console.log('DEBUG: Message sent and saved', { messageId: message.id });
+      this.io.to(`user_${receiverId}`).emit('newMessage', { ...message.toJSON(), timestamp: new Date() });
     } catch (error) {
-      console.error('Send message error:', error);
+      // Errors with a status code are refusals, which the service has logged
+      if (!error.statusCode) {
+        logger.error('Socket send message failed', {
+          senderId: socket.user.id,
+          receiverId: data?.receiverId,
+          error: error.stack
+        });
+      }
       socket.emit('messageError', { error: error.message, timestamp: new Date() });
     }
   }

@@ -1,8 +1,12 @@
 const Message = require('../models/Message');
 const Conversation = require('../models/Conversation');
 const User = require('../../users/models/User');
+const CoachRequest = require('../../coaches/models/CoachRequest');
+const httpError = require('../../../utils/httpError');
 const logger = require('../../../config/logger');
 const { Op } = require('sequelize');
+
+const COACH_REQUEST_REQUIRED = 'You can only message this user after your coach request is accepted.';
 
 class MessageService {
   /**
@@ -134,72 +138,87 @@ class MessageService {
   }
 
   /**
-   * Send message via HTTP API
+   * A client and a coach may only write to each other after an accepted request
    */
-  async sendMessage(senderId, receiverId, content, messageType = 'text', fileData = null) {
-    try {
-      // Check if receiver exists
-      const receiver = await User.findByPk(receiverId);
-      if (!receiver) {
-        throw new Error('Receiver not found');
-      }
-
-      // Create or find conversation
-      const conversation = await Conversation.findOrCreateConversation(senderId, receiverId);
-      
-      if (!conversation) {
-        throw new Error('Failed to create or find conversation');
-      }
-      
-      if (!conversation.id) {
-        throw new Error('Conversation ID is null or undefined');
-      }
-      
-      // Create message
-      const message = await Message.create({
-        sender_id: senderId,
-        receiver_id: receiverId,
-        content,
-        message_type: messageType,
-        file_url: fileData?.url || null,
-        file_name: fileData?.name || null,
-        file_size: fileData?.size || null,
-        conversation_id: conversation.id
-      });
-
-      // Update conversation
-      await conversation.update({
-        last_message_id: message.id,
-        last_message_at: message.sent_at,
-        // Increment unread count for receiver
-        ...(conversation.user1_id === receiverId 
-          ? { unread_count_user1: conversation.unread_count_user1 + 1 }
-          : { unread_count_user2: conversation.unread_count_user2 + 1 })
-      });
-
-      // Get full message data
-      const fullMessage = await Message.findByPk(message.id, {
-        include: [
-          {
-            model: User,
-            as: 'sender',
-            attributes: ['id', 'name', 'role']
-          }
-        ]
-      });
-
-      logger.info('Message sent via HTTP API', {
-        messageId: message.id,
-        senderId,
-        receiverId,
-        conversationId: conversation.id
-      });
-
-      return fullMessage;
-    } catch (error) {
-      logger.error('Send message error:', error);
-      throw error;
+  async assertCanMessage(sender, receiverId) {
+    const receiver = await User.findByPk(receiverId);
+    if (!receiver) {
+      logger.warn('Message refused: receiver not found', { senderId: sender.id, receiverId });
+      throw httpError(404, 'Receiver not found');
     }
+
+    const roles = [sender.role, receiver.role];
+    if (!roles.includes('client') || !roles.includes('coach')) return;
+
+    const [clientId, coachId] = sender.role === 'client' ? [sender.id, receiverId] : [receiverId, sender.id];
+    const request = await CoachRequest.findOne({
+      where: { client_id: clientId, coach_id: coachId, status: 'accepted' }
+    });
+    if (!request) {
+      logger.warn('Message refused: no accepted coach request', { senderId: sender.id, receiverId });
+      throw httpError(403, COACH_REQUEST_REQUIRED);
+    }
+  }
+
+  /**
+   * Send a message
+   */
+  async sendMessage(sender, receiverId, content, messageType = 'text', fileData = null) {
+    await this.assertCanMessage(sender, receiverId);
+    const senderId = sender.id;
+
+    // Create or find conversation
+    const conversation = await Conversation.findOrCreateConversation(senderId, receiverId);
+
+    if (!conversation) {
+      throw new Error('Failed to create or find conversation');
+    }
+
+    if (!conversation.id) {
+      throw new Error('Conversation ID is null or undefined');
+    }
+
+    // Create message
+    const message = await Message.create({
+      sender_id: senderId,
+      receiver_id: receiverId,
+      content,
+      message_type: messageType,
+      file_url: fileData?.url || null,
+      file_name: fileData?.name || null,
+      file_size: fileData?.size || null,
+      conversation_id: conversation.id
+    });
+
+    // Update conversation
+    await conversation.update({
+      last_message_id: message.id,
+      last_message_at: message.sent_at,
+      // Increment unread count for receiver
+      ...(conversation.user1_id === receiverId
+        ? { unread_count_user1: conversation.unread_count_user1 + 1 }
+        : { unread_count_user2: conversation.unread_count_user2 + 1 })
+    });
+
+    // Get full message data
+    const fullMessage = await Message.findByPk(message.id, {
+      include: [
+        {
+          model: User,
+          as: 'sender',
+          attributes: ['id', 'name', 'role']
+        }
+      ]
+    });
+
+    logger.info('Message sent', {
+      messageId: message.id,
+      senderId,
+      receiverId,
+      conversationId: conversation.id
+    });
+
+    return fullMessage;
   }
 
   /**

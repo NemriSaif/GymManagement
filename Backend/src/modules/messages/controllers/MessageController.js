@@ -1,4 +1,5 @@
 const MessageService = require('../services/MessageService');
+const LocalStorageService = require('../../../services/LocalStorageService');
 const logger = require('../../../config/logger');
 
 class MessageController {
@@ -57,15 +58,7 @@ class MessageController {
    */
   async sendMessage(req, res, next) {
     try {
-      console.log('📨 Send message request received');
-      console.log('Request body:', req.body);
-      console.log('Request file:', req.file);
-      console.log('Request headers:', req.headers);
-
-      const senderId = req.user.id;
       const { receiverId, content, messageType = 'text' } = req.body;
-
-      console.log('Parsed data:', { senderId, receiverId, content, messageType });
 
       if (!receiverId || !content) {
         return res.status(400).json({
@@ -73,6 +66,12 @@ class MessageController {
           message: 'Receiver ID and content are required'
         });
       }
+
+      // Ask before the base64 branch writes to disk; multer has stored its file already
+      await MessageService.assertCanMessage(req.user, receiverId).catch((error) => {
+        if (req.file) LocalStorageService.deleteFile(req.file.path);
+        throw error;
+      });
 
       // Handle file upload if present
       let fileData = null;
@@ -87,7 +86,6 @@ class MessageController {
         };
       } else if (req.body.file && req.body.file.data) {
         // Handle base64 file upload (new logic for React Native)
-        console.log('Processing base64 file upload...');
         const { file } = req.body;
         const base64Data = file.data;
         const fileName = file.name;
@@ -122,12 +120,10 @@ class MessageController {
           name: fileName,
           size: buffer.length
         };
-
-        console.log('Base64 file saved:', { filename, size: buffer.length, url: absoluteUrl });
       }
 
       const message = await MessageService.sendMessage(
-        senderId,
+        req.user,
         receiverId,
         content,
         messageType,
@@ -136,18 +132,7 @@ class MessageController {
 
       // Emit via socket if available
       if (req.app.socketServer) {
-        req.app.socketServer.emitToUser(receiverId, 'newMessage', {
-          id: message.id,
-          senderId: message.sender_id,
-          receiverId: message.receiver_id,
-          content: message.content,
-          messageType: message.message_type,
-          fileUrl: message.file_url,
-          fileName: message.file_name,
-          fileSize: message.file_size,
-          sentAt: message.sent_at,
-          sender: message.sender
-        });
+        req.app.socketServer.emitToUser(receiverId, 'newMessage', { ...message.toJSON(), timestamp: new Date() });
       }
 
       res.status(201).json({
@@ -168,8 +153,6 @@ class MessageController {
         message: 'Message sent successfully'
       });
     } catch (error) {
-      logger.error('Send message error:', error);
-      
       if (error.message === 'Receiver not found') {
         return res.status(404).json({
           success: false,
