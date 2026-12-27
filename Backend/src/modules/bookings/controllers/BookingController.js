@@ -78,13 +78,8 @@ class BookingController {
     } catch (error) {
       logger.error('Create instance booking error:', error);
       
-      if (error.message.includes('not found') || 
-          error.message.includes('full') || 
-          error.message.includes('already booked') ||
-          error.message.includes('cancelled') ||
-          error.message.includes('completed') ||
-          error.message.includes('restricted')) {
-        return res.status(400).json({
+      if (error.statusCode) {
+        return res.status(error.statusCode).json({
           success: false,
           message: error.message
         });
@@ -112,8 +107,8 @@ class BookingController {
     } catch (error) {
       logger.error('Cancel instance booking error:', error);
       
-      if (error.message.includes('not found') || error.message.includes('cancelled')) {
-        return res.status(400).json({
+      if (error.statusCode) {
+        return res.status(error.statusCode).json({
           success: false,
           message: error.message
         });

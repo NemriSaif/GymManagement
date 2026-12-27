@@ -341,7 +341,9 @@ npm run dev
 # Production start
 npm start
 
-# Run tests (when implemented)
+# Run tests: create the database once, then run them.
+# They drop all tables of that database; TEST_DB_NAME changes its name.
+createdb gym_management_test
 npm test
 
 # Database migration (when implemented) 
