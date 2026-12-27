@@ -7,7 +7,6 @@ const errorHandler = (err, req, res, next) => {
   // Log error
   logger.error(`${req.method} ${req.path} - ${error.message}`, {
     error: error.stack,
-    body: req.body,
     params: req.params,
     query: req.query,
     user: req.user ? req.user.id : 'anonymous'
